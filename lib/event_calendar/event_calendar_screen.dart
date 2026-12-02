@@ -50,6 +50,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
   List<Event> _pastEvents = []; // before today, most recent first
   List<Event> _specialEvents = [];
   int? _selectedPastYear; // null until the user picks; then the default year
+  EventType? _selectedPastType; // null is All types
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -342,30 +343,37 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
     );
   }
 
-  Widget _buildUpcomingEvents() => _buildGroupedListView(
-    searchEvents(_allEvents, _searchController.text),
-  );
+  Widget _buildUpcomingEvents() =>
+      _buildGroupedListView(searchEvents(_allEvents, _searchController.text));
 
-  /// Past events of one year, with a year choice. Searching looks across every
-  /// year instead, so the choice is hidden while there is search text.
+  /// Past events, narrowed by type and then shown one year at a time. The
+  /// years offered are those that have an event of the chosen type, so a
+  /// picked year that has none falls back to the default year. Searching looks
+  /// across every year instead (still within the chosen type), so the year
+  /// choice is hidden while there is search text.
   Widget _buildPastEvents() {
     final localizations = AppLocalizations.of(context)!;
     final query = _searchController.text;
     final searching = query.isNotEmpty;
-    final years = pastEventYears(_pastEvents);
+    final ofType = eventsOfType(_pastEvents, _selectedPastType);
+    final years = pastEventYears(ofType);
     final year = years.contains(_selectedPastYear)
         ? _selectedPastYear
         : defaultPastYear(years, _now());
 
     final shown = searching
-        ? searchEvents(_pastEvents, query)
+        ? searchEvents(ofType, query)
         : year == null
         ? const <Event>[]
-        : eventsInYear(_pastEvents, year);
+        : eventsInYear(ofType, year);
 
     return Column(
       children: [
-        if (!searching && year != null) _buildYearPicker(years, year),
+        if (_pastEvents.isNotEmpty)
+          _buildPastFilters(
+            years: searching ? const [] : years,
+            selectedYear: year,
+          ),
         Expanded(
           child: _buildGroupedListView(
             shown,
@@ -376,37 +384,89 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
     );
   }
 
-  Widget _buildYearPicker(List<int> years, int selected) {
+  /// The type and year choices. The type choice stays while the type has no
+  /// events (so it can be changed back); the year choice only shows when there
+  /// are years to pick from.
+  Widget _buildPastFilters({
+    required List<int> years,
+    required int? selectedYear,
+  }) {
     final localizations = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final isMarathi = Localizations.localeOf(context).languageCode == 'mr';
-    String label(int year) =>
+    String yearText(int year) =>
         isMarathi ? toMarathiNumerals(year.toString()) : year.toString();
+    final labelStyle = theme.textTheme.titleSmall?.copyWith(
+      color: theme.appColors.secondaryText,
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-      child: Row(
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 4,
         children: [
-          Text(
-            localizations.pastEventsYearLabel,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.appColors.secondaryText,
+          if (selectedYear != null && years.isNotEmpty)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(localizations.pastEventsYearLabel, style: labelStyle),
+                const SizedBox(width: 12),
+                DropdownButton<int>(
+                  key: const Key('pastEventsYearDropdown'),
+                  value: selectedYear,
+                  items: [
+                    for (final year in years)
+                      DropdownMenuItem<int>(
+                        value: year,
+                        child: Text(yearText(year)),
+                      ),
+                  ],
+                  onChanged: (year) => setState(() => _selectedPastYear = year),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(width: 12),
-          DropdownButton<int>(
-            key: const Key('pastEventsYearDropdown'),
-            value: selected,
-            items: [
-              for (final year in years)
-                DropdownMenuItem<int>(value: year, child: Text(label(year))),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(localizations.eventTypeLabel, style: labelStyle),
+              const SizedBox(width: 12),
+              DropdownButton<EventType?>(
+                key: const Key('pastEventsTypeDropdown'),
+                value: _selectedPastType,
+                items: [
+                  DropdownMenuItem<EventType?>(
+                    value: null,
+                    child: Text(localizations.allEventTypes),
+                  ),
+                  for (final type in _pastEventTypes())
+                    DropdownMenuItem<EventType?>(
+                      value: type,
+                      child: Text(_eventTypeName(type, localizations)),
+                    ),
+                ],
+                onChanged: (type) => setState(() => _selectedPastType = type),
+              ),
             ],
-            onChanged: (year) => setState(() => _selectedPastYear = year),
           ),
         ],
       ),
     );
   }
+
+  /// The types that have a past event, in the order of [EventType].
+  List<EventType> _pastEventTypes() => [
+    for (final type in EventType.values)
+      if (_pastEvents.any((event) => event.eventType == type)) type,
+  ];
+
+  String _eventTypeName(EventType type, AppLocalizations localizations) =>
+      switch (type) {
+        EventType.weeklyPooja => localizations.weeklyPooja,
+        EventType.specialEvent => localizations.specialEvents,
+        EventType.other => localizations.other,
+      };
 
   Widget _buildSpecialEventsView() {
     return _buildGroupedListView(_specialEvents);
@@ -435,18 +495,19 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
         (locale == 'mr' ? event.locationMr : event.locationEn) ?? '';
     final rawDetails =
         (locale == 'mr' ? event.detailsMr : event.detailsEn) ?? '';
-        
-    final details = convertTextTimings(rawDetails, event.startTime.toDate(), locale);
+
+    final details = convertTextTimings(
+      rawDetails,
+      event.startTime.toDate(),
+      locale,
+    );
 
     final startTime = formatTimeDetailed(event.startTime.toDate(), locale);
     final String? endTime = event.endTime != null
         ? formatTimeDetailed(event.endTime!.toDate(), locale)
         : null;
 
-    final eventDateString = formatDateWithDay(
-      event.startTime.toDate(),
-      locale,
-    );
+    final eventDateString = formatDateWithDay(event.startTime.toDate(), locale);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

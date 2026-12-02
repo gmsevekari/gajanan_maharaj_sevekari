@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gajanan_maharaj_sevekari/app_theme.dart';
 import 'package:gajanan_maharaj_sevekari/event_calendar/event_calendar_screen.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
+import 'package:gajanan_maharaj_sevekari/models/event.dart';
 import 'package:gajanan_maharaj_sevekari/providers/festival_provider.dart';
 import 'package:gajanan_maharaj_sevekari/settings/theme_provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -22,13 +23,16 @@ void main() {
 
   setUp(() => firestore = FakeFirebaseFirestore());
 
-  Future<void> addEvent(String title, DateTime start) =>
-      firestore.collection('events').add({
-        'title_en': title,
-        'title_mr': title,
-        'start_time': Timestamp.fromDate(start),
-        'event_type': 'other',
-      });
+  Future<void> addEvent(
+    String title,
+    DateTime start, {
+    String type = 'other',
+  }) => firestore.collection('events').add({
+    'title_en': title,
+    'title_mr': title,
+    'start_time': Timestamp.fromDate(start),
+    'event_type': type,
+  });
 
   // Tuesday 1 Dec 2026, mid-afternoon: a fixed "now" so the year rules do not
   // depend on the day the tests run.
@@ -142,9 +146,7 @@ void main() {
       expect(yearDropdown, findsNothing); // the year filter is for Past only
     });
 
-    testWidgets('Past lists earlier events, most recent first', (
-      tester,
-    ) async {
+    testWidgets('Past lists earlier events, most recent first', (tester) async {
       await seedYears();
 
       await pumpScreen(tester);
@@ -275,6 +277,217 @@ void main() {
 
       expect(find.text('२०२६'), findsOneWidget);
       expect(find.text('2026'), findsNothing);
+    });
+  });
+
+  group('Past events type filter', () {
+    Future<void> seedTypes() async {
+      await addEvent(
+        'Aarti A',
+        DateTime(2026, 11, 10, 18),
+        type: 'weeklyPooja',
+      );
+      await addEvent(
+        'Aarti B',
+        DateTime(2026, 10, 20, 18),
+        type: 'weeklyPooja',
+      );
+      await addEvent(
+        'Prakat Din',
+        DateTime(2026, 11, 20, 8),
+        type: 'specialEvent',
+      );
+      await addEvent(
+        'Ram Navami',
+        DateTime(2025, 4, 6, 8),
+        type: 'specialEvent',
+      );
+      await addEvent('Old Meeting', DateTime(2023, 3, 3, 8));
+      await addEvent(
+        'Datta Jayanti',
+        DateTime(2026, 12, 4, 18),
+        type: 'specialEvent',
+      );
+    }
+
+    final typeDropdown = find.byKey(const Key('pastEventsTypeDropdown'));
+    final yearDropdown = find.byKey(const Key('pastEventsYearDropdown'));
+
+    Future<void> openPast(WidgetTester tester, {Locale? locale}) async {
+      await pumpScreen(tester, locale: locale ?? const Locale('en'));
+      final isMarathi = locale?.languageCode == 'mr';
+      await tester.tap(
+        find.widgetWithText(Tab, isMarathi ? 'सर्व उत्सव' : 'All Events'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(Tab, isMarathi ? 'मागील उत्सव' : 'Past Events'),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pick(WidgetTester tester, Finder dropdown, String text) async {
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    List<String?> optionsOf<T>(WidgetTester tester, Finder dropdown) => tester
+        .widget<DropdownButton<T>>(dropdown)
+        .items!
+        .map((item) => (item.child as Text).data)
+        .toList();
+
+    testWidgets('offers All types and each type that has past events', (
+      tester,
+    ) async {
+      await seedTypes();
+
+      await openPast(tester);
+
+      expect(optionsOf<EventType?>(tester, typeDropdown), [
+        'All types',
+        'Weekly Pooja',
+        'Special Events',
+        'Other',
+      ]);
+    });
+
+    testWidgets('leaves out a type that has no past events', (tester) async {
+      await addEvent(
+        'Prakat Din',
+        DateTime(2026, 2, 18, 8),
+        type: 'specialEvent',
+      );
+
+      await openPast(tester);
+
+      expect(optionsOf<EventType?>(tester, typeDropdown), [
+        'All types',
+        'Special Events',
+      ]);
+    });
+
+    testWidgets('starts on All types, showing every type', (tester) async {
+      await seedTypes();
+
+      await openPast(tester);
+
+      expect(find.text('All types'), findsOneWidget);
+      expect(find.text('Aarti A'), findsOneWidget);
+      expect(find.text('Prakat Din'), findsOneWidget);
+    });
+
+    testWidgets('choosing a type shows only that type', (tester) async {
+      await seedTypes();
+
+      await openPast(tester);
+      await pick(tester, typeDropdown, 'Weekly Pooja');
+
+      expect(find.text('Aarti A'), findsOneWidget);
+      expect(find.text('Aarti B'), findsOneWidget);
+      expect(find.text('Prakat Din'), findsNothing);
+    });
+
+    testWidgets('the years offered follow the chosen type', (tester) async {
+      await seedTypes();
+
+      await openPast(tester);
+      expect(optionsOf<int>(tester, yearDropdown), ['2026', '2025', '2023']);
+
+      await pick(tester, typeDropdown, 'Special Events');
+
+      expect(optionsOf<int>(tester, yearDropdown), ['2026', '2025']);
+    });
+
+    testWidgets('moves to a year that has the chosen type when the picked '
+        'year has none', (tester) async {
+      await seedTypes();
+
+      await openPast(tester);
+      await pick(tester, typeDropdown, 'Other'); // only 2023 has one
+
+      expect(find.text('Old Meeting'), findsOneWidget);
+      expect(optionsOf<int>(tester, yearDropdown), ['2023']);
+    });
+
+    testWidgets('keeps the type when the year changes', (tester) async {
+      await seedTypes();
+
+      await openPast(tester);
+      await pick(tester, typeDropdown, 'Special Events');
+      await pick(tester, yearDropdown, '2025');
+
+      expect(find.text('Ram Navami'), findsOneWidget);
+      expect(find.text('Aarti A'), findsNothing);
+    });
+
+    testWidgets('going back to All types brings every type back', (
+      tester,
+    ) async {
+      await seedTypes();
+
+      await openPast(tester);
+      await pick(tester, typeDropdown, 'Weekly Pooja');
+      await pick(tester, typeDropdown, 'All types');
+
+      expect(find.text('Prakat Din'), findsOneWidget);
+    });
+
+    testWidgets('searching stays within the chosen type, across years', (
+      tester,
+    ) async {
+      await seedTypes();
+
+      await openPast(tester);
+      await pick(tester, typeDropdown, 'Special Events');
+      await tester.enterText(find.byType(TextField), 'ram');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ram Navami'), findsOneWidget); // from 2025
+      expect(typeDropdown, findsOneWidget); // still there to change
+      expect(yearDropdown, findsNothing); // the search replaces the year
+
+      await tester.enterText(find.byType(TextField), 'aarti');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aarti A'), findsNothing); // wrong type
+      expect(find.text('No past events'), findsOneWidget);
+    });
+
+    testWidgets('is only on the Past tab', (tester) async {
+      await seedTypes();
+
+      await pumpScreen(tester);
+      await tester.tap(find.widgetWithText(Tab, 'All Events'));
+      await tester.pumpAndSettle();
+
+      expect(typeDropdown, findsNothing);
+    });
+
+    testWidgets('is not shown when there are no past events', (tester) async {
+      await addEvent('Datta Jayanti', DateTime(2026, 12, 4, 18));
+
+      await openPast(tester);
+
+      expect(find.text('No past events'), findsOneWidget);
+      expect(typeDropdown, findsNothing);
+    });
+
+    testWidgets('has its labels in Marathi', (tester) async {
+      await seedTypes();
+
+      await openPast(tester, locale: const Locale('mr'));
+
+      expect(find.text('प्रकार'), findsOneWidget);
+      expect(find.text('सर्व प्रकार'), findsOneWidget);
+      expect(optionsOf<EventType?>(tester, typeDropdown), [
+        'सर्व प्रकार',
+        'साप्ताहिक पूजा',
+        'विशेष उत्सव',
+        'इतर',
+      ]);
     });
   });
 }
