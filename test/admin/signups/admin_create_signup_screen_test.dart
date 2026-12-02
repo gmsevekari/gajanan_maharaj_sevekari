@@ -175,7 +175,14 @@ void main() {
       await tester.tap(find.byTooltip('Next month'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.text('${target.day}'));
+    // Only within the picker: a form field can hold the same digits (the slot
+    // capacity is "2", which is also the 2nd of the month).
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('${target.day}'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
