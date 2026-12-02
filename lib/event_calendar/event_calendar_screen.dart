@@ -6,12 +6,14 @@ import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:gajanan_maharaj_sevekari/utils/calendar_export_service.dart';
 import 'package:gajanan_maharaj_sevekari/utils/date_time_utils.dart';
+import 'package:gajanan_maharaj_sevekari/utils/marathi_utils.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:gajanan_maharaj_sevekari/app_theme.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/themed_icon.dart';
 
 import 'package:gajanan_maharaj_sevekari/models/event.dart';
+import 'package:gajanan_maharaj_sevekari/event_calendar/event_listing.dart';
 
 class EventCalendarScreen extends StatefulWidget {
   final DateTime? initialDate;
@@ -19,7 +21,16 @@ class EventCalendarScreen extends StatefulWidget {
   /// The database to read events from; the app's own unless a test passes one.
   final FirebaseFirestore? firestore;
 
-  const EventCalendarScreen({super.key, this.initialDate, this.firestore});
+  /// What counts as now, for splitting Upcoming from Past and choosing the
+  /// year; the real time unless a test passes one.
+  final DateTime Function()? clock;
+
+  const EventCalendarScreen({
+    super.key,
+    this.initialDate,
+    this.firestore,
+    this.clock,
+  });
 
   @override
   State<EventCalendarScreen> createState() => _EventCalendarScreenState();
@@ -28,24 +39,29 @@ class EventCalendarScreen extends StatefulWidget {
 class _EventCalendarScreenState extends State<EventCalendarScreen>
     with TickerProviderStateMixin {
   TabController? _tabController;
+  // Upcoming / Past, inside the All Events tab.
+  late final TabController _listTabController;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _eventsSubscription;
   CalendarFormat _calendarFormat = CalendarFormat.month;
   late DateTime _focusedDay;
   DateTime? _selectedDay;
   Map<DateTime, List<Event>> _events = {};
-  List<Event> _allEvents = [];
-  List<Event> _filteredEvents = [];
+  List<Event> _allEvents = []; // upcoming, earliest first
+  List<Event> _pastEvents = []; // before today, most recent first
   List<Event> _specialEvents = [];
+  int? _selectedPastYear; // null until the user picks; then the default year
   final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _listTabController = TabController(length: 2, vsync: this)
+      ..addListener(() => setState(() {}));
     _focusedDay = widget.initialDate ?? DateTime.now();
     _selectedDay = widget.initialDate ?? DateTime.now();
     _fetchEvents();
-    _searchController.addListener(_filterEvents);
+    _searchController.addListener(() => setState(() {}));
     _tabController!.addListener(() {
       setState(() {}); // Rebuild to update FAB visibility and AppBar title
     });
@@ -55,6 +71,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
   void dispose() {
     _eventsSubscription?.cancel();
     _tabController?.dispose();
+    _listTabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -67,44 +84,27 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
         .snapshots()
         .listen((snapshot) {
           if (!mounted) return;
-          final now = DateTime.now();
-          final today = DateTime(now.year, now.month, now.day);
+          final everything = snapshot.docs.map(Event.fromFirestore).toList();
+          final now = _now();
+          final upcoming = upcomingEvents(everything, now);
           final Map<DateTime, List<Event>> events = {};
-          final List<Event> allEvents = [];
-          final List<Event> specialEvents = [];
-          for (var doc in snapshot.docs) {
-            final event = Event.fromFirestore(doc);
-            if (event.startTime.toDate().isBefore(today)) continue;
-            allEvents.add(event);
-            if (event.eventType == EventType.specialEvent) {
-              specialEvents.add(event);
-            }
+          for (final event in upcoming) {
             final date = event.startTime.toDate();
             final day = DateTime.utc(date.year, date.month, date.day);
-            if (events[day] == null) {
-              events[day] = [];
-            }
-            events[day]!.add(event);
+            (events[day] ??= []).add(event);
           }
           setState(() {
             _events = events;
-            _allEvents = allEvents;
-            _filteredEvents = allEvents;
-            _specialEvents = specialEvents;
+            _allEvents = upcoming;
+            _pastEvents = pastEvents(everything, now);
+            _specialEvents = upcoming
+                .where((event) => event.eventType == EventType.specialEvent)
+                .toList();
           });
         });
   }
 
-  void _filterEvents() {
-    final query = _searchController.text.toLowerCase();
-    setState(() {
-      _filteredEvents = _allEvents.where((event) {
-        final title =
-            event.titleMr.toLowerCase() + event.titleEn.toLowerCase();
-        return title.contains(query);
-      }).toList();
-    });
-  }
+  DateTime _now() => widget.clock?.call() ?? DateTime.now();
 
   List<Event> _getEventsForDay(DateTime day) {
     return _events[DateTime.utc(day.year, day.month, day.day)] ?? [];
@@ -136,9 +136,15 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
     return grouped;
   }
 
-  Widget _buildGroupedListView(List<Event> events, {DateTime? selectedDate}) {
+  Widget _buildGroupedListView(
+    List<Event> events, {
+    DateTime? selectedDate,
+    String? emptyMessage,
+  }) {
     if (events.isEmpty) {
-      return Center(child: Text(AppLocalizations.of(context)!.eventOnDate));
+      return Center(
+        child: Text(emptyMessage ?? AppLocalizations.of(context)!.eventOnDate),
+      );
     }
 
     final groupedItems = _getGroupedEvents(events);
@@ -300,14 +306,28 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
   }
 
   Widget _buildListView() {
+    final localizations = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final showingPast = _listTabController.index == 1;
+
     return Column(
       children: [
+        TabBar(
+          controller: _listTabController,
+          labelColor: theme.colorScheme.primary,
+          unselectedLabelColor: theme.appColors.secondaryText,
+          indicatorColor: theme.colorScheme.primary,
+          tabs: [
+            Tab(text: localizations.upcomingEventsTab),
+            Tab(text: localizations.pastEventsTab),
+          ],
+        ),
         Padding(
           padding: const EdgeInsets.all(8.0),
           child: TextField(
             controller: _searchController,
             decoration: InputDecoration(
-              hintText: AppLocalizations.of(context)!.searchEvent,
+              hintText: localizations.searchEvent,
               prefixIcon: const ThemedIcon(LogicalIcon.search),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12.0),
@@ -315,8 +335,76 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
             ),
           ),
         ),
-        Expanded(child: _buildGroupedListView(_filteredEvents)),
+        Expanded(
+          child: showingPast ? _buildPastEvents() : _buildUpcomingEvents(),
+        ),
       ],
+    );
+  }
+
+  Widget _buildUpcomingEvents() => _buildGroupedListView(
+    searchEvents(_allEvents, _searchController.text),
+  );
+
+  /// Past events of one year, with a year choice. Searching looks across every
+  /// year instead, so the choice is hidden while there is search text.
+  Widget _buildPastEvents() {
+    final localizations = AppLocalizations.of(context)!;
+    final query = _searchController.text;
+    final searching = query.isNotEmpty;
+    final years = pastEventYears(_pastEvents);
+    final year = years.contains(_selectedPastYear)
+        ? _selectedPastYear
+        : defaultPastYear(years, _now());
+
+    final shown = searching
+        ? searchEvents(_pastEvents, query)
+        : year == null
+        ? const <Event>[]
+        : eventsInYear(_pastEvents, year);
+
+    return Column(
+      children: [
+        if (!searching && year != null) _buildYearPicker(years, year),
+        Expanded(
+          child: _buildGroupedListView(
+            shown,
+            emptyMessage: localizations.noPastEvents,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildYearPicker(List<int> years, int selected) {
+    final localizations = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final isMarathi = Localizations.localeOf(context).languageCode == 'mr';
+    String label(int year) =>
+        isMarathi ? toMarathiNumerals(year.toString()) : year.toString();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Row(
+        children: [
+          Text(
+            localizations.pastEventsYearLabel,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.appColors.secondaryText,
+            ),
+          ),
+          const SizedBox(width: 12),
+          DropdownButton<int>(
+            key: const Key('pastEventsYearDropdown'),
+            value: selected,
+            items: [
+              for (final year in years)
+                DropdownMenuItem<int>(value: year, child: Text(label(year))),
+            ],
+            onChanged: (year) => setState(() => _selectedPastYear = year),
+          ),
+        ],
+      ),
     );
   }
 
