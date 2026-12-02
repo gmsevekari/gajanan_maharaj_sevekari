@@ -53,3 +53,9 @@ List<Event> searchEvents(Iterable<Event> events, String query) {
       .where((e) => (e.titleMr + e.titleEn).toLowerCase().contains(needle))
       .toList();
 }
+
+/// The events of [type], in the order given; every event when [type] is null.
+List<Event> eventsOfType(Iterable<Event> events, EventType? type) =>
+    type == null
+    ? events.toList()
+    : events.where((e) => e.eventType == type).toList();

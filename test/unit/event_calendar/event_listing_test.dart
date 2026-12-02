@@ -3,10 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gajanan_maharaj_sevekari/event_calendar/event_listing.dart';
 import 'package:gajanan_maharaj_sevekari/models/event.dart';
 
-Event event(String title, DateTime start, {String titleMr = ''}) => Event(
+Event event(
+  String title,
+  DateTime start, {
+  String titleMr = '',
+  EventType type = EventType.other,
+}) => Event(
   titleEn: title,
   titleMr: titleMr,
   startTime: Timestamp.fromDate(start),
+  eventType: type,
 );
 
 List<String> titles(List<Event> events) =>
@@ -158,6 +164,39 @@ void main() {
 
     test('no match gives an empty list', () {
       expect(searchEvents(events, 'zzz'), isEmpty);
+    });
+  });
+
+  group('eventsOfType', () {
+    final events = [
+      event('aarti 1', DateTime(2026, 11, 3), type: EventType.weeklyPooja),
+      event('jayanti', DateTime(2026, 10, 9), type: EventType.specialEvent),
+      event('aarti 2', DateTime(2026, 10, 2), type: EventType.weeklyPooja),
+      event('meeting', DateTime(2026, 9, 1)),
+    ];
+
+    test('no type keeps every event', () {
+      expect(titles(eventsOfType(events, null)), [
+        'aarti 1',
+        'jayanti',
+        'aarti 2',
+        'meeting',
+      ]);
+    });
+
+    test('keeps only that type, in the order given', () {
+      expect(titles(eventsOfType(events, EventType.weeklyPooja)), [
+        'aarti 1',
+        'aarti 2',
+      ]);
+      expect(titles(eventsOfType(events, EventType.specialEvent)), ['jayanti']);
+      expect(titles(eventsOfType(events, EventType.other)), ['meeting']);
+    });
+
+    test('a type with no events gives an empty list', () {
+      final onlyAarti = [events.first];
+
+      expect(eventsOfType(onlyAarti, EventType.specialEvent), isEmpty);
     });
   });
 }
