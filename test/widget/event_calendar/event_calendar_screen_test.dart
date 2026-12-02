@@ -44,7 +44,7 @@ void main() {
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const EventCalendarScreen(),
+        home: EventCalendarScreen(firestore: fakeFirestore),
       ),
     );
   }
@@ -52,7 +52,6 @@ void main() {
   group('EventCalendarScreen Widget Tests', () {
     testWidgets('renders EventCalendarScreen cleanly', (WidgetTester tester) async {
       await tester.pumpWidget(createScreenWidget());
-      tester.takeException();
       await tester.pump();
 
       expect(find.byType(MaterialApp), findsOneWidget);

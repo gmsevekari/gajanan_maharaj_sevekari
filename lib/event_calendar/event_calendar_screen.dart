@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
@@ -14,7 +16,10 @@ import 'package:gajanan_maharaj_sevekari/models/event.dart';
 class EventCalendarScreen extends StatefulWidget {
   final DateTime? initialDate;
 
-  const EventCalendarScreen({super.key, this.initialDate});
+  /// The database to read events from; the app's own unless a test passes one.
+  final FirebaseFirestore? firestore;
+
+  const EventCalendarScreen({super.key, this.initialDate, this.firestore});
 
   @override
   State<EventCalendarScreen> createState() => _EventCalendarScreenState();
@@ -23,6 +28,7 @@ class EventCalendarScreen extends StatefulWidget {
 class _EventCalendarScreenState extends State<EventCalendarScreen>
     with TickerProviderStateMixin {
   TabController? _tabController;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _eventsSubscription;
   CalendarFormat _calendarFormat = CalendarFormat.month;
   late DateTime _focusedDay;
   DateTime? _selectedDay;
@@ -47,17 +53,20 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
 
   @override
   void dispose() {
+    _eventsSubscription?.cancel();
     _tabController?.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
   void _fetchEvents() {
-    FirebaseFirestore.instance
+    final firestore = widget.firestore ?? FirebaseFirestore.instance;
+    _eventsSubscription = firestore
         .collection('events')
         .orderBy('start_time', descending: false)
         .snapshots()
         .listen((snapshot) {
+          if (!mounted) return;
           final now = DateTime.now();
           final today = DateTime(now.year, now.month, now.day);
           final Map<DateTime, List<Event>> events = {};
