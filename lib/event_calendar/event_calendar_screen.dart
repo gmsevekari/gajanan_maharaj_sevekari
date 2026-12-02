@@ -45,6 +45,8 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
   CalendarFormat _calendarFormat = CalendarFormat.month;
   late DateTime _focusedDay;
   DateTime? _selectedDay;
+  List<Event> _everything = []; // as last received, in no set order
+  DateTime? _splitDay; // the day the lists below were split for
   Map<DateTime, List<Event>> _events = {};
   List<Event> _allEvents = []; // upcoming, earliest first
   List<Event> _pastEvents = []; // before today, most recent first
@@ -59,8 +61,8 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
     _tabController = TabController(length: 3, vsync: this);
     _listTabController = TabController(length: 2, vsync: this)
       ..addListener(() => setState(() {}));
-    _focusedDay = widget.initialDate ?? DateTime.now();
-    _selectedDay = widget.initialDate ?? DateTime.now();
+    _focusedDay = widget.initialDate ?? _now();
+    _selectedDay = widget.initialDate ?? _now();
     _fetchEvents();
     _searchController.addListener(() => setState(() {}));
     _tabController!.addListener(() {
@@ -85,27 +87,37 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
         .snapshots()
         .listen((snapshot) {
           if (!mounted) return;
-          final everything = snapshot.docs.map(Event.fromFirestore).toList();
-          final now = _now();
-          final upcoming = upcomingEvents(everything, now);
-          final Map<DateTime, List<Event>> events = {};
-          for (final event in upcoming) {
-            final date = event.startTime.toDate();
-            final day = DateTime.utc(date.year, date.month, date.day);
-            (events[day] ??= []).add(event);
-          }
           setState(() {
-            _events = events;
-            _allEvents = upcoming;
-            _pastEvents = pastEvents(everything, now);
-            _specialEvents = upcoming
-                .where((event) => event.eventType == EventType.specialEvent)
-                .toList();
+            _everything = snapshot.docs.map(Event.fromFirestore).toList();
+            _splitDay = null; // split again on the next build
           });
         });
   }
 
   DateTime _now() => widget.clock?.call() ?? DateTime.now();
+
+  /// Splits the events into Upcoming and Past for today. Done on build, once
+  /// per day and per snapshot, so an app left open past midnight does not keep
+  /// showing yesterday's events as upcoming.
+  void _splitEventsForToday() {
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (_splitDay == today) return;
+    _splitDay = today;
+    final upcoming = upcomingEvents(_everything, now);
+    final events = <DateTime, List<Event>>{};
+    for (final event in upcoming) {
+      final date = event.startTime.toDate();
+      final day = DateTime.utc(date.year, date.month, date.day);
+      (events[day] ??= []).add(event);
+    }
+    _events = events;
+    _allEvents = upcoming;
+    _pastEvents = pastEvents(_everything, now);
+    _specialEvents = upcoming
+        .where((event) => event.eventType == EventType.specialEvent)
+        .toList();
+  }
 
   List<Event> _getEventsForDay(DateTime day) {
     return _events[DateTime.utc(day.year, day.month, day.day)] ?? [];
@@ -182,6 +194,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
 
   @override
   Widget build(BuildContext context) {
+    _splitEventsForToday();
     final localizations = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 

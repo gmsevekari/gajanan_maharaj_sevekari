@@ -41,6 +41,7 @@ void main() {
   Future<void> pumpScreen(
     WidgetTester tester, {
     DateTime? now,
+    DateTime Function()? clock,
     Locale locale = const Locale('en'),
   }) async {
     await tester.pumpWidget(
@@ -58,7 +59,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: EventCalendarScreen(
             firestore: firestore,
-            clock: () => now ?? fixedNow,
+            clock: clock ?? () => now ?? fixedNow,
           ),
         ),
       ),
@@ -277,6 +278,35 @@ void main() {
 
       expect(find.text('२०२६'), findsOneWidget);
       expect(find.text('2026'), findsNothing);
+    });
+  });
+
+  group('Time passing', () {
+    testWidgets('an event moves from Upcoming to Past once its day is over', (
+      tester,
+    ) async {
+      await addEvent('Early today', DateTime(2026, 12, 1, 6));
+      var now = fixedNow;
+      await pumpScreen(tester, clock: () => now);
+      await openAllEvents(tester);
+      expect(find.text('Early today'), findsOneWidget);
+
+      now = DateTime(2026, 12, 2, 0, 5); // midnight passes, no new snapshot
+      await tester.tap(find.widgetWithText(Tab, 'Past Events'));
+      await tester.pumpAndSettle();
+      expect(find.text('Early today'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(Tab, 'Upcoming Events'));
+      await tester.pumpAndSettle();
+      expect(find.text('Early today'), findsNothing);
+    });
+
+    testWidgets('the calendar opens on the month of the injected clock', (
+      tester,
+    ) async {
+      await pumpScreen(tester, now: DateTime(2026, 3, 10, 9));
+
+      expect(find.text('March 2026'), findsOneWidget);
     });
   });
 
