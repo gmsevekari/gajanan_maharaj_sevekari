@@ -605,6 +605,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noPastEvents => 'No past events';
 
   @override
+  String get eventTypeLabel => 'Type';
+
+  @override
+  String get allEventTypes => 'All types';
+
+  @override
   String get gajananChant => 'Gan Gan Ganat Bote';
 
   @override
@@ -3402,6 +3408,12 @@ class AppLocalizationsEnMr extends AppLocalizationsEn {
 
   @override
   String get noPastEvents => 'कोणतेही मागील उत्सव नाहीत';
+
+  @override
+  String get eventTypeLabel => 'प्रकार';
+
+  @override
+  String get allEventTypes => 'सर्व प्रकार';
 
   @override
   String get gajananChant => 'गण गण गणात बोते';

@@ -211,6 +211,8 @@
   "pastEventsTab": "Past Events",
   "pastEventsYearLabel": "Year",
   "noPastEvents": "No past events",
+  "eventTypeLabel": "Type",
+  "allEventTypes": "All types",
   "gajananChant": "Gan Gan Ganat Bote",
   "chantGanpatiBappa": "Ganpati Bappa Moraya",
   "chantHappyDiwali": "Happy Diwali",

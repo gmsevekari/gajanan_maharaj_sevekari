@@ -605,6 +605,12 @@ class AppLocalizationsMr extends AppLocalizations {
   String get noPastEvents => 'कोणतेही मागील उत्सव नाहीत';
 
   @override
+  String get eventTypeLabel => 'प्रकार';
+
+  @override
+  String get allEventTypes => 'सर्व प्रकार';
+
+  @override
   String get gajananChant => 'गण गण गणात बोते';
 
   @override

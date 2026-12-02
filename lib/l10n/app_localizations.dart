@@ -1245,6 +1245,18 @@ abstract class AppLocalizations {
   /// **'No past events'**
   String get noPastEvents;
 
+  /// No description provided for @eventTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get eventTypeLabel;
+
+  /// No description provided for @allEventTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'All types'**
+  String get allEventTypes;
+
   /// No description provided for @gajananChant.
   ///
   /// In en, this message translates to:
