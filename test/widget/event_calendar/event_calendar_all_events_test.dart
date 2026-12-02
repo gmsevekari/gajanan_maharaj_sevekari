@@ -553,6 +553,19 @@ void main() {
       expect(find.text('Prakat Din'), findsOneWidget);
     });
 
+    testWidgets('a screen reader hears each dropdown with its label', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await seedTypes();
+
+      await openPast(tester);
+
+      expect(tester.getSemantics(yearDropdown).label, contains('Year'));
+      expect(tester.getSemantics(typeDropdown).label, contains('Type'));
+      semantics.dispose();
+    });
+
     testWidgets('has its labels in Marathi', (tester) async {
       await seedTypes();
 

@@ -410,66 +410,84 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
     required List<int> years,
     required int? selectedYear,
     required EventType? selectedType,
+  }) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+    child: Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 4,
+      children: [
+        if (selectedYear != null)
+          _buildYearFilter(years: years, selectedYear: selectedYear),
+        _buildTypeFilter(selectedType),
+      ],
+    ),
+  );
+
+  Widget _buildYearFilter({
+    required List<int> years,
+    required int selectedYear,
   }) {
-    final localizations = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
+    if (years.isEmpty) return const SizedBox.shrink();
     final isMarathi = Localizations.localeOf(context).languageCode == 'mr';
     String yearText(int year) =>
         isMarathi ? toMarathiNumerals(year.toString()) : year.toString();
-    final labelStyle = theme.textTheme.titleSmall?.copyWith(
-      color: theme.appColors.secondaryText,
+    return _labelledDropdown(
+      label: AppLocalizations.of(context)!.pastEventsYearLabel,
+      dropdown: DropdownButton<int>(
+        key: const Key('pastEventsYearDropdown'),
+        value: selectedYear,
+        items: [
+          for (final year in years)
+            DropdownMenuItem<int>(value: year, child: Text(yearText(year))),
+        ],
+        onChanged: (year) => setState(() => _selectedPastYear = year),
+      ),
     );
+  }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 4,
-        children: [
-          if (selectedYear != null && years.isNotEmpty)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(localizations.pastEventsYearLabel, style: labelStyle),
-                const SizedBox(width: 12),
-                DropdownButton<int>(
-                  key: const Key('pastEventsYearDropdown'),
-                  value: selectedYear,
-                  items: [
-                    for (final year in years)
-                      DropdownMenuItem<int>(
-                        value: year,
-                        child: Text(yearText(year)),
-                      ),
-                  ],
-                  onChanged: (year) => setState(() => _selectedPastYear = year),
-                ),
-              ],
-            ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(localizations.eventTypeLabel, style: labelStyle),
-              const SizedBox(width: 12),
-              DropdownButton<EventType?>(
-                key: const Key('pastEventsTypeDropdown'),
-                value: selectedType,
-                items: [
-                  DropdownMenuItem<EventType?>(
-                    value: null,
-                    child: Text(localizations.allEventTypes),
-                  ),
-                  for (final type in _pastEventTypes())
-                    DropdownMenuItem<EventType?>(
-                      value: type,
-                      child: Text(_eventTypeName(type, localizations)),
-                    ),
-                ],
-                onChanged: (type) => setState(() => _selectedPastType = type),
-              ),
-            ],
+  Widget _buildTypeFilter(EventType? selectedType) {
+    final localizations = AppLocalizations.of(context)!;
+    return _labelledDropdown(
+      label: localizations.eventTypeLabel,
+      dropdown: DropdownButton<EventType?>(
+        key: const Key('pastEventsTypeDropdown'),
+        value: selectedType,
+        items: [
+          DropdownMenuItem<EventType?>(
+            value: null,
+            child: Text(localizations.allEventTypes),
           ),
+          for (final type in _pastEventTypes())
+            DropdownMenuItem<EventType?>(
+              value: type,
+              child: Text(_eventTypeName(type, localizations)),
+            ),
+        ],
+        onChanged: (type) => setState(() => _selectedPastType = type),
+      ),
+    );
+  }
+
+  /// A dropdown with its label beside it. A screen reader hears the label as
+  /// part of the dropdown, rather than as separate text.
+  Widget _labelledDropdown({required String label, required Widget dropdown}) {
+    final theme = Theme.of(context);
+    return Semantics(
+      label: label,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: Text(
+              label,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.appColors.secondaryText,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          dropdown,
         ],
       ),
     );
