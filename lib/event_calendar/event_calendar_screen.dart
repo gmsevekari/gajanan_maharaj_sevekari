@@ -355,7 +355,12 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
     final localizations = AppLocalizations.of(context)!;
     final query = _searchController.text;
     final searching = query.isNotEmpty;
-    final ofType = eventsOfType(_pastEvents, _selectedPastType);
+    // A type whose last past event went away (the list is live) is no longer
+    // on offer, so fall back to All types.
+    final type = _pastEventTypes().contains(_selectedPastType)
+        ? _selectedPastType
+        : null;
+    final ofType = eventsOfType(_pastEvents, type);
     final years = pastEventYears(ofType);
     final year = years.contains(_selectedPastYear)
         ? _selectedPastYear
@@ -373,6 +378,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
           _buildPastFilters(
             years: searching ? const [] : years,
             selectedYear: year,
+            selectedType: type,
           ),
         Expanded(
           child: _buildGroupedListView(
@@ -390,6 +396,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
   Widget _buildPastFilters({
     required List<int> years,
     required int? selectedYear,
+    required EventType? selectedType,
   }) {
     final localizations = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
@@ -434,7 +441,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
               const SizedBox(width: 12),
               DropdownButton<EventType?>(
                 key: const Key('pastEventsTypeDropdown'),
-                value: _selectedPastType,
+                value: selectedType,
                 items: [
                   DropdownMenuItem<EventType?>(
                     value: null,

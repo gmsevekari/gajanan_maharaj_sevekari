@@ -475,6 +475,54 @@ void main() {
       expect(typeDropdown, findsNothing);
     });
 
+    Future<void> deleteEvent(String title) async {
+      final found = await firestore
+          .collection('events')
+          .where('title_en', isEqualTo: title)
+          .get();
+      for (final doc in found.docs) {
+        await doc.reference.delete();
+      }
+    }
+
+    testWidgets('goes back to All types when the chosen type loses its last '
+        'past event', (tester) async {
+      await seedTypes();
+      await openPast(tester);
+      await pick(tester, typeDropdown, 'Other');
+      expect(find.text('Old Meeting'), findsOneWidget);
+
+      await deleteEvent('Old Meeting'); // the only past "Other" event
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.widget<DropdownButton<EventType?>>(typeDropdown).value,
+        isNull,
+      );
+      expect(optionsOf<EventType?>(tester, typeDropdown), [
+        'All types',
+        'Weekly Pooja',
+        'Special Events',
+      ]);
+      expect(find.text('Prakat Din'), findsOneWidget);
+    });
+
+    testWidgets('moves to the default year when the picked year loses its '
+        'events', (tester) async {
+      await seedTypes();
+      await openPast(tester);
+      await pick(tester, yearDropdown, '2025');
+      expect(find.text('Ram Navami'), findsOneWidget);
+
+      await deleteEvent('Ram Navami'); // the only 2025 event
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(optionsOf<int>(tester, yearDropdown), ['2026', '2023']);
+      expect(find.text('Prakat Din'), findsOneWidget);
+    });
+
     testWidgets('has its labels in Marathi', (tester) async {
       await seedTypes();
 
