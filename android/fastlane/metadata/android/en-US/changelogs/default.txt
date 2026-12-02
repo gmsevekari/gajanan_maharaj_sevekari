@@ -1,8 +1,8 @@
-• New Sign Ups: reserve a slot for a seva, with its date and time shown.
-• Reminders 1 day and 1 hour before the slots you signed up for.
-• Edit or cancel your sign-ups, and link one made for you with "Claim My Sign Up".
-• See who has signed up in an easy table.
+• New Sign Ups: reserve a seva slot, get reminders 1 day and 1 hour before, and edit or cancel anytime.
+• Link a sign-up made for you with "Claim My Sign Up", and see who signed up in a table.
 • Admins can create, edit and export sign-ups.
-• Spelling corrections in the Gajanan Vijay Granth.
+• All Events now has Upcoming and Past tabs, with year and type filters.
+• New stotras: Dattatreya Kavacham and Prasad Ha Maja Dyava.
+• Spelling corrections in the Granth and stotras.
 • Better Marathi language support.
 • Bug fixes and stability improvements.
