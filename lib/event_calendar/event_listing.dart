@@ -45,12 +45,16 @@ int? defaultPastYear(List<int> years, DateTime now) {
 List<Event> eventsInYear(Iterable<Event> events, int year) =>
     events.where((e) => _startOf(e).year == year).toList();
 
-/// The events whose Marathi or English title contains [query], ignoring case.
-/// An empty query keeps everything.
+/// The events whose Marathi or English title contains [query], ignoring case
+/// and spaces around the query. An empty query keeps everything.
 List<Event> searchEvents(Iterable<Event> events, String query) {
-  final needle = query.toLowerCase();
+  final needle = query.trim().toLowerCase();
   return events
-      .where((e) => (e.titleMr + e.titleEn).toLowerCase().contains(needle))
+      .where(
+        (e) =>
+            e.titleMr.toLowerCase().contains(needle) ||
+            e.titleEn.toLowerCase().contains(needle),
+      )
       .toList();
 }
 

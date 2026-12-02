@@ -353,7 +353,7 @@ class _EventCalendarScreenState extends State<EventCalendarScreen>
   /// choice is hidden while there is search text.
   Widget _buildPastEvents() {
     final localizations = AppLocalizations.of(context)!;
-    final query = _searchController.text;
+    final query = _searchController.text.trim();
     final searching = query.isNotEmpty;
     // A type whose last past event went away (the list is live) is no longer
     // on offer, so fall back to All types.

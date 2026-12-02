@@ -142,6 +142,17 @@ void main() {
       expect(titles(eventsInYear(past, 2025)), ['a']);
       expect(eventsInYear(past, 2024), isEmpty);
     });
+
+    test('puts the first and last moments of a year in that year', () {
+      final edges = [
+        event('new year', DateTime(2026, 1, 1)),
+        event('new year eve', DateTime(2025, 12, 31, 23, 59, 59)),
+      ];
+
+      expect(titles(eventsInYear(edges, 2026)), ['new year']);
+      expect(titles(eventsInYear(edges, 2025)), ['new year eve']);
+      expect(pastEventYears(edges), [2026, 2025]);
+    });
   });
 
   group('searchEvents', () {
@@ -164,6 +175,23 @@ void main() {
 
     test('no match gives an empty list', () {
       expect(searchEvents(events, 'zzz'), isEmpty);
+    });
+
+    test('ignores spaces around the search', () {
+      expect(titles(searchEvents(events, '  datta ')), ['Datta Jayanti']);
+    });
+
+    test('a search of only spaces keeps everything', () {
+      expect(searchEvents(events, '   '), hasLength(2));
+    });
+
+    test('does not match across the end of one title and the start of the '
+        'other', () {
+      final joined = [event('cd', DateTime(2026, 1, 1), titleMr: 'ab')];
+
+      expect(searchEvents(joined, 'bc'), isEmpty);
+      expect(searchEvents(joined, 'ab'), hasLength(1));
+      expect(searchEvents(joined, 'cd'), hasLength(1));
     });
   });
 
