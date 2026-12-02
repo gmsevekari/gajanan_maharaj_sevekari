@@ -593,6 +593,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get specialEvents => 'Special Events';
 
   @override
+  String get upcomingEventsTab => 'Upcoming Events';
+
+  @override
+  String get pastEventsTab => 'Past Events';
+
+  @override
+  String get pastEventsYearLabel => 'Year';
+
+  @override
+  String get noPastEvents => 'No past events';
+
+  @override
   String get gajananChant => 'Gan Gan Ganat Bote';
 
   @override
@@ -3378,6 +3390,18 @@ class AppLocalizationsEnMr extends AppLocalizationsEn {
 
   @override
   String get specialEvents => 'विशेष उत्सव';
+
+  @override
+  String get upcomingEventsTab => 'आगामी उत्सव';
+
+  @override
+  String get pastEventsTab => 'मागील उत्सव';
+
+  @override
+  String get pastEventsYearLabel => 'वर्ष';
+
+  @override
+  String get noPastEvents => 'कोणतेही मागील उत्सव नाहीत';
 
   @override
   String get gajananChant => 'गण गण गणात बोते';

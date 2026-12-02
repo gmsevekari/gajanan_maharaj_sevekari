@@ -593,6 +593,18 @@ class AppLocalizationsMr extends AppLocalizations {
   String get specialEvents => 'विशेष उत्सव';
 
   @override
+  String get upcomingEventsTab => 'आगामी उत्सव';
+
+  @override
+  String get pastEventsTab => 'मागील उत्सव';
+
+  @override
+  String get pastEventsYearLabel => 'वर्ष';
+
+  @override
+  String get noPastEvents => 'कोणतेही मागील उत्सव नाहीत';
+
+  @override
   String get gajananChant => 'गण गण गणात बोते';
 
   @override

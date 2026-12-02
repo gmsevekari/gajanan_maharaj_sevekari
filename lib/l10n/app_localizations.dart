@@ -1221,6 +1221,30 @@ abstract class AppLocalizations {
   /// **'Special Events'**
   String get specialEvents;
 
+  /// No description provided for @upcomingEventsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming Events'**
+  String get upcomingEventsTab;
+
+  /// No description provided for @pastEventsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Past Events'**
+  String get pastEventsTab;
+
+  /// No description provided for @pastEventsYearLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get pastEventsYearLabel;
+
+  /// No description provided for @noPastEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'No past events'**
+  String get noPastEvents;
+
   /// No description provided for @gajananChant.
   ///
   /// In en, this message translates to:
