@@ -221,6 +221,94 @@ void main() {
       resetScreen(tester);
     });
 
+    group('around the turn of the year', () {
+      final thisYear = DateTime.now().year;
+
+      Future<void> addNamjap(
+        String name,
+        String status,
+        DateTime start,
+        DateTime end,
+      ) => firestore.collection('group_namjap_events').add({
+        'name_en': name,
+        'name_mr': name,
+        'status': status,
+        'groupId': adminUser.groupId,
+        'startDate': Timestamp.fromDate(start),
+        'endDate': Timestamp.fromDate(end),
+        'targetCount': 1000,
+        'totalCount': 0,
+        'createdAt': Timestamp.now(),
+      });
+
+      Future<void> openDashboard(WidgetTester tester) async {
+        setLargeScreen(tester);
+        await tester.pumpWidget(
+          createWidget(
+            AdminGroupNamjapDashboard(
+              adminUser: adminUser,
+              firestore: firestore,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('keeps an ongoing namjap that began last year and runs into '
+          'this one', (tester) async {
+        await addNamjap(
+          'Across New Year',
+          'ongoing',
+          DateTime(thisYear - 1, 12, 28),
+          DateTime(thisYear, 1, 4),
+        );
+
+        await openDashboard(tester);
+
+        expect(find.text('Across New Year'), findsOneWidget);
+        resetScreen(tester);
+      });
+
+      testWidgets('shows an upcoming namjap that starts next year', (
+        tester,
+      ) async {
+        await addNamjap(
+          'Next January',
+          'upcoming',
+          DateTime(thisYear + 1, 1, 15),
+          DateTime(thisYear + 1, 1, 22),
+        );
+
+        await openDashboard(tester);
+
+        expect(find.text('Next January'), findsOneWidget);
+        resetScreen(tester);
+      });
+
+      testWidgets('leaves out ongoing and upcoming namjaps from past years', (
+        tester,
+      ) async {
+        await addNamjap(
+          'Stale ongoing',
+          'ongoing',
+          DateTime(thisYear - 2, 11, 1),
+          DateTime(thisYear - 2, 11, 8),
+        );
+        await addNamjap(
+          'Stale upcoming',
+          'upcoming',
+          DateTime(thisYear - 1, 6, 1),
+          DateTime(thisYear - 1, 6, 8),
+        );
+
+        await openDashboard(tester);
+
+        expect(find.text('Stale ongoing'), findsNothing);
+        expect(find.text('Stale upcoming'), findsNothing);
+        resetScreen(tester);
+      });
+    });
+
     testWidgets('navigates to list screens via View All', (tester) async {
       await firestore.collection('group_namjap_events').add({
         'name_en': 'Completed Event',
@@ -352,7 +440,10 @@ void main() {
       setLargeScreen(tester);
       await tester.pumpWidget(
         createWidget(
-          AdminGroupNamjapCreateScreen(adminUser: adminUser, firestore: firestore),
+          AdminGroupNamjapCreateScreen(
+            adminUser: adminUser,
+            firestore: firestore,
+          ),
         ),
       );
 

@@ -107,10 +107,12 @@ class _AdminGroupNamjapDashboardState extends State<AdminGroupNamjapDashboard> {
               .toList();
           final nowYear = DateTime.now().year;
 
+          // Ongoing and upcoming ones from past years are stale; one that
+          // began last December and runs into January is not.
           final activeEvents =
               allEvents
                   .where(
-                    (e) => e.status == 'ongoing' && e.startDate.year == nowYear,
+                    (e) => e.status == 'ongoing' && e.endDate.year >= nowYear,
                   )
                   .toList()
                 ..sort((a, b) => b.startDate.compareTo(a.startDate));
@@ -120,7 +122,7 @@ class _AdminGroupNamjapDashboardState extends State<AdminGroupNamjapDashboard> {
                   .where(
                     (e) =>
                         (e.status == 'upcoming' || e.status == 'enrolling') &&
-                        e.startDate.year == nowYear,
+                        e.startDate.year >= nowYear,
                   )
                   .toList()
                 ..sort((a, b) => a.startDate.compareTo(b.startDate));
@@ -367,10 +369,7 @@ class _OngoingCard extends StatelessWidget {
         onTap: () => Navigator.pushNamed(
           context,
           Routes.adminGroupNamjapDetail,
-          arguments: {
-            'eventId': event.id,
-            'adminUser': adminUser,
-          },
+          arguments: {'eventId': event.id, 'adminUser': adminUser},
         ),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
@@ -448,10 +447,7 @@ class _UpcomingCard extends StatelessWidget {
           onTap: () => Navigator.pushNamed(
             context,
             Routes.adminGroupNamjapDetail,
-            arguments: {
-              'eventId': event.id,
-              'adminUser': adminUser,
-            },
+            arguments: {'eventId': event.id, 'adminUser': adminUser},
           ),
           borderRadius: BorderRadius.circular(12),
           child: Padding(
