@@ -163,7 +163,10 @@ class _AdminParayanCoordinationDashboardScreenState
                     (e.status == 'enrolling' ||
                         e.status == 'allocated' ||
                         e.status == 'ongoing') &&
-                    e.startDate.year == nowYear,
+                    // Not one from a past year, but one that began last
+                    // December and runs into January, or opens for enrolment
+                    // next year, still counts.
+                    e.endDate.year >= nowYear,
               )
               .toList();
 

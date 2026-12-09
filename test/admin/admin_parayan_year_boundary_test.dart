@@ -118,6 +118,36 @@ void main() {
 
       expect(find.text('Guru Pushya'), findsOneWidget);
     });
+
+    testWidgets('lists an upcoming parayan that starts next year', (
+      tester,
+    ) async {
+      await addParayan(
+        'Next January',
+        'upcoming',
+        DateTime(thisYear + 1, 1, 15),
+        DateTime(thisYear + 1, 1, 15),
+      );
+
+      await pumpScreen(tester, list('upcoming'));
+
+      expect(find.text('Next January'), findsOneWidget);
+    });
+
+    testWidgets('leaves out an upcoming parayan from a past year', (
+      tester,
+    ) async {
+      await addParayan(
+        'Stale upcoming',
+        'upcoming',
+        DateTime(thisYear - 1, 6, 1),
+        DateTime(thisYear - 1, 6, 1),
+      );
+
+      await pumpScreen(tester, list('upcoming'));
+
+      expect(find.text('Stale upcoming'), findsNothing);
+    });
   });
 
   group('AdminParayanCoordinationDashboardScreen', () {
@@ -132,6 +162,50 @@ void main() {
       await pumpScreen(tester, dashboard());
 
       expect(find.text('Three Day Parayan'), findsOneWidget);
+    });
+
+    testWidgets('keeps an ongoing parayan that began last year and runs into '
+        'this one', (tester) async {
+      await addParayan(
+        'Across New Year',
+        'ongoing',
+        DateTime(thisYear - 1, 12, 30),
+        DateTime(thisYear, 1, 2),
+      );
+
+      await pumpScreen(tester, dashboard());
+
+      expect(find.text('Across New Year'), findsOneWidget);
+    });
+
+    testWidgets('shows an enrolling parayan that starts next year', (
+      tester,
+    ) async {
+      await addParayan(
+        'Enrolling for January',
+        'enrolling',
+        DateTime(thisYear + 1, 1, 15),
+        DateTime(thisYear + 1, 1, 17),
+      );
+
+      await pumpScreen(tester, dashboard());
+
+      expect(find.text('Enrolling for January'), findsOneWidget);
+    });
+
+    testWidgets('leaves out an active parayan from a past year', (
+      tester,
+    ) async {
+      await addParayan(
+        'Stale ongoing',
+        'ongoing',
+        DateTime(thisYear - 2, 3, 1),
+        DateTime(thisYear - 2, 3, 3),
+      );
+
+      await pumpScreen(tester, dashboard());
+
+      expect(find.text('Stale ongoing'), findsNothing);
     });
   });
 }

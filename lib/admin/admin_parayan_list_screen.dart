@@ -57,9 +57,13 @@ class _AdminParayanListScreenState extends State<AdminParayanListScreen> {
 
           final allEvents = snapshot.data ?? [];
           final filteredEvents = allEvents.where((e) {
-            // Filter by status and current year
+            // Filter by status and year: completed ones are this year's, while
+            // upcoming ones include next year's (a January parayan is planned
+            // in December); upcoming ones from past years are stale.
             bool matchesStatus = e.status == widget.statusFilter;
-            bool matchesYear = e.startDate.year == nowYear;
+            bool matchesYear = widget.statusFilter == 'upcoming'
+                ? e.startDate.year >= nowYear
+                : e.startDate.year == nowYear;
             return matchesStatus && matchesYear;
           }).toList();
 
