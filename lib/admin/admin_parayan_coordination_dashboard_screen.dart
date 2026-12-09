@@ -15,7 +15,14 @@ import 'package:gajanan_maharaj_sevekari/utils/marathi_utils.dart';
 class AdminParayanCoordinationDashboardScreen extends StatefulWidget {
   final AdminUser? adminUser;
 
-  const AdminParayanCoordinationDashboardScreen({super.key, this.adminUser});
+  /// Where events come from; the app's own unless a test passes one.
+  final ParayanService? parayanService;
+
+  const AdminParayanCoordinationDashboardScreen({
+    super.key,
+    this.adminUser,
+    this.parayanService,
+  });
 
   @override
   State<AdminParayanCoordinationDashboardScreen> createState() =>
@@ -24,12 +31,13 @@ class AdminParayanCoordinationDashboardScreen extends StatefulWidget {
 
 class _AdminParayanCoordinationDashboardScreenState
     extends State<AdminParayanCoordinationDashboardScreen> {
-  final ParayanService _parayanService = ParayanService();
+  late final ParayanService _parayanService;
   late Stream<List<ParayanEvent>> _eventsStream;
 
   @override
   void initState() {
     super.initState();
+    _parayanService = widget.parayanService ?? ParayanService();
     final groupId = widget.adminUser?.groupId;
     if (groupId != null) {
       _eventsStream = _parayanService.getAllEvents(groupId);

@@ -15,11 +15,15 @@ class AdminParayanListScreen extends StatefulWidget {
   final String statusFilter; // 'completed' or 'upcoming'
   final String? groupId;
 
+  /// Where events come from; the app's own unless a test passes one.
+  final ParayanService? parayanService;
+
   const AdminParayanListScreen({
     super.key,
     required this.title,
     required this.statusFilter,
     this.groupId,
+    this.parayanService,
   });
 
   @override
@@ -27,12 +31,13 @@ class AdminParayanListScreen extends StatefulWidget {
 }
 
 class _AdminParayanListScreenState extends State<AdminParayanListScreen> {
-  final ParayanService _parayanService = ParayanService();
+  late final ParayanService _parayanService;
   late Stream<List<ParayanEvent>> _eventsStream;
 
   @override
   void initState() {
     super.initState();
+    _parayanService = widget.parayanService ?? ParayanService();
     _eventsStream = _parayanService.getAllEvents(widget.groupId!);
   }
 
