@@ -8,6 +8,10 @@ const _requiredTextKeys = ['title_mr', 'title_en', 'content_mr', 'content_en'];
 const _kavachamFile =
     'resources/texts/datta_maharaj/stotras/dattatreya_kavacham.json';
 const _kavachamVerseCount = 12;
+const _stutiFile = 'resources/texts/datta_maharaj/stotras/datta_stuti.json';
+const _stutiOpening = 'अत्रिपुत्रो महातेजो । दत्तात्रेयो महामुनि: ।';
+const _stutiClosing = 'अवधूत चिंतन श्री गुरुदेव दत्त !!';
+const _stutiBlockCount = 6; // five two-line stanzas and the closing line
 const _prasadFile =
     'resources/texts/other/other_stotras/prasad_ha_maja_dyava.json';
 const _prasadVideoId = 'UGMN4_6Ozq4';
@@ -92,6 +96,31 @@ void main() {
 
       expect(marathiNumbers, expected);
       expect(englishNumbers, expected);
+    });
+  });
+
+  group('Datta Stuti', () {
+    List<String> blocks(String text) => text.split('\n\n');
+    List<int> lineCounts(List<String> blocks) =>
+        blocks.map((b) => b.split('\n').length).toList();
+
+    test('is the stuti from Atriputro to the Avadhut closing line', () {
+      final marathi = blocks(_readJson(_stutiFile)['content_mr'] as String);
+
+      expect(marathi, hasLength(_stutiBlockCount));
+      expect(marathi.first, startsWith(_stutiOpening));
+      expect(marathi.last, _stutiClosing);
+      expect(marathi.join(), isNot(contains('नारदोक्तं')));
+    });
+
+    test('has an English transliteration with the same shape', () {
+      final data = _readJson(_stutiFile);
+      final marathi = blocks(data['content_mr'] as String);
+      final english = blocks(data['content_en'] as String);
+
+      expect(english, hasLength(_stutiBlockCount));
+      expect(lineCounts(english), lineCounts(marathi));
+      expect(data['content_en'], isNot(contains('Nāradoktaṃ')));
     });
   });
 
