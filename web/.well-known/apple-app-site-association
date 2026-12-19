@@ -8,7 +8,8 @@
           "/parayan/*",
           "/namjap/*",
           "/vaari/*",
-          "/content/*"
+          "/content/*",
+          "/signup/*"
         ],
         "components": [
           {
@@ -22,6 +23,9 @@
           },
           {
             "/": "/content/*"
+          },
+          {
+            "/": "/signup/*"
           }
         ]
       }

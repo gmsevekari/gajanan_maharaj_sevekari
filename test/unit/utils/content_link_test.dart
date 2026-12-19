@@ -83,7 +83,14 @@ void main() {
       );
       final details = association['applinks']['details'][0];
 
-      const paths = ['/parayan/*', '/namjap/*', '/vaari/*', '/content/*'];
+      // One for every kind of link the app shares.
+      const paths = [
+        '/parayan/*',
+        '/namjap/*',
+        '/vaari/*',
+        '/content/*',
+        '/signup/*',
+      ];
       expect(details['paths'], paths);
       expect([
         for (final component in details['components']) component['/'],
