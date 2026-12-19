@@ -27,6 +27,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
 
+            <!-- app_links handles links; stop Flutter also routing them -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
+
             <!-- Deep Link Filter (App Links - Web URLs) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

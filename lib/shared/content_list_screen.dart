@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/utils/locale_extensions.dart';
-import 'package:flutter/services.dart';
 import 'package:gajanan_maharaj_sevekari/app_theme.dart';
 import 'package:gajanan_maharaj_sevekari/models/app_config.dart';
 import 'package:gajanan_maharaj_sevekari/shared/story_detail_screen.dart';
 import 'package:gajanan_maharaj_sevekari/shared/content_detail_screen.dart';
+import 'package:gajanan_maharaj_sevekari/shared/content_lookup.dart';
 import 'package:gajanan_maharaj_sevekari/shared/global_search_delegate.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
@@ -42,36 +41,7 @@ class _ContentListScreenState extends State<ContentListScreen> {
   @override
   void initState() {
     super.initState();
-    _contentListFuture = _loadContentList();
-  }
-
-  Future<List<Map<String, String>>> _loadContentList() async {
-    final List<Map<String, String>> contentList = [];
-    final parentTextDir = widget.content.textResourceDirectory;
-    final parentImageDir = widget.content.imageResourceDirectory;
-
-    for (var i = 0; i < widget.content.files.length; i++) {
-      final item = widget.content.files[i];
-
-      // Use the item's specific directory if provided, otherwise fall back to the parent's.
-      final textPath =
-          '${item.textResourceDirectory ?? parentTextDir}/${item.file}';
-      final imagePath =
-          '${item.imageResourceDirectory ?? parentImageDir}/${item.image}';
-
-      final String response = await rootBundle.loadString(textPath);
-      final data = await json.decode(response);
-
-      contentList.add({
-        'title_mr': data['title_mr']!,
-        'title_en': data['title_en']!,
-        'fileName': item.file,
-        'imagePath': imagePath,
-        'assetPath': textPath,
-        'youtube_video_id': data['youtube_video_id']!,
-      });
-    }
-    return contentList;
+    _contentListFuture = loadContentList(widget.content);
   }
 
   @override

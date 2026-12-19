@@ -39,6 +39,7 @@ class Routes {
   static const String favorites = '/favorites';
   static const String favoriteItemList = '/favorite_item_list';
   static const String stories = '/stories';
+  static const String linkedContent = '/linked_content';
   static const String adminTypoReports = '/admin_typo_reports';
 
   // Admin Group Namjap Routes

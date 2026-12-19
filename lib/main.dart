@@ -84,6 +84,8 @@ import 'package:gajanan_maharaj_sevekari/story/story_type_picker_screen.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:gajanan_maharaj_sevekari/utils/navigator_service.dart';
 import 'package:gajanan_maharaj_sevekari/utils/deeplink_manager.dart';
+import 'package:gajanan_maharaj_sevekari/shared/linked_content_screen.dart';
+import 'package:gajanan_maharaj_sevekari/utils/content_link.dart';
 import 'package:gajanan_maharaj_sevekari/utils/notification_service_helper.dart';
 import 'package:gajanan_maharaj_sevekari/utils/group_utils.dart';
 import 'package:provider/provider.dart';
@@ -222,6 +224,13 @@ class _MyAppState extends State<MyApp> {
     if (!DeepLinkManager.shouldHandle(uri)) return;
 
     debugPrint('Deep Link Received: $uri');
+
+    final contentPath = assetPathFromContentLink(uri);
+    if (contentPath != null) {
+      _openLinkedRoute(Routes.linkedContent, {'assetPath': contentPath});
+      return;
+    }
+
     String? id;
 
     const knownFeatures = ['parayan', 'namjap', 'vaari', 'signup'];
@@ -287,29 +296,31 @@ class _MyAppState extends State<MyApp> {
             ? "Signup"
             : "Parayan"} ID: $id with code: $joinCode',
       );
-      DeepLinkManager.setPendingRoute(routeName, {
-        'id': id,
-        'joinCode': joinCode,
-      });
+      _openLinkedRoute(routeName, {'id': id, 'joinCode': joinCode});
+    }
+  }
 
-      // ONLY navigate directly if the app is already past the Splash screen.
-      // During startup, SplashScreen will consume the result from consumePendingRoute().
-      final navState = NavigatorService.navigatorKey.currentState;
-      bool isAtSplash = true;
-      navState?.popUntil((route) {
-        if (route.settings.name != Routes.splash) {
-          isAtSplash = false;
-        }
-        return true;
-      });
+  /// Opens [routeName] now, or leaves it for the splash screen at startup.
+  void _openLinkedRoute(String routeName, Map<String, String?> arguments) {
+    DeepLinkManager.setPendingRoute(routeName, arguments);
 
-      if (navState != null && !isAtSplash) {
-        _safeNavigate(routeName, {'id': id, 'joinCode': joinCode});
-      } else {
-        debugPrint(
-          '[DeepLinkManager] App is starting. Deferring navigation to SplashScreen.',
-        );
+    // ONLY navigate directly if the app is already past the Splash screen.
+    // During startup, SplashScreen will consume the result from consumePendingRoute().
+    final navState = NavigatorService.navigatorKey.currentState;
+    bool isAtSplash = true;
+    navState?.popUntil((route) {
+      if (route.settings.name != Routes.splash) {
+        isAtSplash = false;
       }
+      return true;
+    });
+
+    if (navState != null && !isAtSplash) {
+      _safeNavigate(routeName, arguments);
+    } else {
+      debugPrint(
+        '[DeepLinkManager] App is starting. Deferring navigation to SplashScreen.',
+      );
     }
   }
 
@@ -785,6 +796,13 @@ class _MyAppState extends State<MyApp> {
                 }
 
                 switch (settings.name) {
+                  case Routes.linkedContent:
+                    final args = settings.arguments;
+                    return MaterialPageRoute(
+                      builder: (context) => LinkedContentScreen(
+                        assetPath: args is Map ? '${args['assetPath']}' : '',
+                      ),
+                    );
                   case Routes.aarti:
                     return MaterialPageRoute(
                       builder: (context) => AartiScreen(deity: deity!),
