@@ -47,7 +47,7 @@ void main() {
 
   /// Serves a bilingual content item for [contentAsset], since the screen
   /// reads its content straight from rootBundle.
-  void mockContentAsset() {
+  void mockContentAsset([String asset = contentAsset]) {
     final payload = utf8.encode(
       jsonEncode({
         'title_en': 'Gajanan Bavanni',
@@ -59,14 +59,14 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMessageHandler('flutter/assets', (message) async {
           final key = utf8.decode(message!.buffer.asUint8List());
-          return key == contentAsset
+          return key == asset
               ? ByteData.sublistView(Uint8List.fromList(payload))
               : null;
         });
     addTearDown(() {
       // rootBundle caches the load future, which is tied to this test's
       // fake-async zone; evict so the next test loads afresh.
-      rootBundle.evict(contentAsset);
+      rootBundle.evict(asset);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMessageHandler('flutter/assets', null);
     });
@@ -147,6 +147,83 @@ void main() {
       expect(find.text('Gajanan Bavanni'), findsWidgets);
       expect(find.text('English body'), findsOneWidget);
       expect(find.text('गजानन बावनन्नी'), findsNothing);
+    });
+
+    group('share button', () {
+      const textAsset = 'resources/texts/test/detail/content.json';
+      const link =
+          'https://gajananmaharajsevekari.org/content/test/detail/content';
+      const channel = MethodChannel('dev.fluttercommunity.plus/share');
+
+      Finder button(String heroTag) => find.byWidgetPredicate(
+        (w) => w is FloatingActionButton && w.heroTag == heroTag,
+      );
+
+      /// Opens the screen, taps share and returns what reached the platform.
+      Future<Map<Object?, Object?>> share(
+        WidgetTester tester,
+        Locale locale,
+      ) async {
+        final calls = <Map<Object?, Object?>>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            calls.add(call.arguments as Map<Object?, Object?>);
+            return 'success';
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          ),
+        );
+        mockContentAsset(textAsset);
+        await tester.pumpWidget(
+          createScreenWidget(locale: locale, assetPath: textAsset),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        await tester.tap(button('share'));
+        await tester.pump();
+
+        return calls.single;
+      }
+
+      testWidgets('shares the title, the text and a link to the app', (
+        tester,
+      ) async {
+        final shared = await share(tester, const Locale('en'));
+
+        expect(shared['text'], 'Gajanan Bavanni\n\nEnglish body\n\n$link');
+        // iPad needs to know where to point the share sheet.
+        expect(shared['originWidth'], greaterThan(0));
+      });
+
+      testWidgets('shares the Marathi text when that is shown', (tester) async {
+        final shared = await share(tester, const Locale('mr'));
+
+        expect(shared['text'], 'गजानन बावनन्नी\n\nमराठी मजकूर\n\n$link');
+      });
+
+      testWidgets('sits above the flag button, styled like it', (tester) async {
+        await share(tester, const Locale('en'));
+
+        final shareButton = tester.widget<FloatingActionButton>(
+          button('share'),
+        );
+        final flagButton = tester.widget<FloatingActionButton>(
+          button('report'),
+        );
+        expect(
+          tester.getBottomLeft(button('share')).dy,
+          lessThan(tester.getTopLeft(button('report')).dy),
+        );
+        expect(shareButton.mini, flagButton.mini);
+        expect(shareButton.backgroundColor, flagButton.backgroundColor);
+        expect(shareButton.foregroundColor, flagButton.foregroundColor);
+      });
     });
 
     testWidgets('ContentTypeExtension.fromString maps valid types', (

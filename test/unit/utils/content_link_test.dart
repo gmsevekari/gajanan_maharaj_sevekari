@@ -59,6 +59,23 @@ void main() {
     });
   });
 
+  group('contentShareText', () {
+    test('keeps the line breaks of the text, between title and link', () {
+      final message = contentShareText(
+        title: 'गजानन बावन्नी',
+        body: 'ओळ एक\nओळ दोन\n\nओळ तीन\n',
+        link: Uri.parse(_link),
+      );
+
+      expect(message, 'गजानन बावन्नी\n\nओळ एक\nओळ दोन\n\nओळ तीन\n\n$_link');
+    });
+
+    test('leaves out what is missing', () {
+      expect(contentShareText(title: '', body: 'text'), 'text');
+      expect(contentShareText(title: 'Title', body: ''), 'Title');
+    });
+  });
+
   group('platform setup for content links', () {
     test('iPhones open content links and still open the older ones', () {
       final association = jsonDecode(

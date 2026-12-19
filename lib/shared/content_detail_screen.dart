@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/models/app_config.dart';
+import 'package:gajanan_maharaj_sevekari/shared/content_share_button.dart';
 import 'package:gajanan_maharaj_sevekari/settings/font_provider.dart';
 import 'package:gajanan_maharaj_sevekari/shared/cross_platform_youtube_player.dart';
 import 'package:gajanan_maharaj_sevekari/providers/playlist_provider.dart';
@@ -408,6 +409,14 @@ class _ContentDetailScreenState extends State<ContentDetailScreen>
           ? Column(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                FutureBuilder<Map<String, dynamic>>(
+                  future: _contentFuture,
+                  builder: (context, snapshot) => ContentShareButton(
+                    content: snapshot.data,
+                    assetPath: widget.assetPath,
+                  ),
+                ),
+                const SizedBox(height: 8),
                 FutureBuilder<Map<String, dynamic>>(
                   future: _contentFuture,
                   builder: (context, snapshot) {

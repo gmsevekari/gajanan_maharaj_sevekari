@@ -1,5 +1,5 @@
-/// Links that open a devotional text in the app.
-/// A link names the text by its place under `resources/texts`:
+/// Links that open a devotional text in the app, and the message shared with
+/// them. A link names the text by its place under `resources/texts`:
 /// `https://gajananmaharajsevekari.org/content/gajanan_maharaj/stotras/bavanni`.
 library;
 
@@ -53,3 +53,14 @@ List<String>? _contentSegments(Uri uri) {
   if (path.isEmpty || path.first != _linkSegment) return null;
   return path.sublist(1);
 }
+
+/// The title, the text as shown on screen, and the link, a blank line apart.
+String contentShareText({
+  required String title,
+  required String body,
+  Uri? link,
+}) => [
+  title.trim(),
+  body.trim(),
+  link?.toString() ?? '',
+].where((part) => part.isNotEmpty).join('\n\n');
