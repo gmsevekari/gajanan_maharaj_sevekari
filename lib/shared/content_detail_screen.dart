@@ -4,21 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/models/app_config.dart';
+import 'package:gajanan_maharaj_sevekari/shared/content_detail_menu.dart';
+import 'package:gajanan_maharaj_sevekari/shared/content_listen_tab.dart';
 import 'package:gajanan_maharaj_sevekari/shared/content_share_button.dart';
 import 'package:gajanan_maharaj_sevekari/settings/font_provider.dart';
-import 'package:gajanan_maharaj_sevekari/shared/cross_platform_youtube_player.dart';
-import 'package:gajanan_maharaj_sevekari/providers/playlist_provider.dart';
-import 'package:gajanan_maharaj_sevekari/widgets/add_to_playlist_modal.dart';
-import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:gajanan_maharaj_sevekari/app_theme.dart';
 import 'package:gajanan_maharaj_sevekari/shared/typo_report_dialog.dart';
 import 'package:gajanan_maharaj_sevekari/utils/unique_id_service.dart';
 import 'package:gajanan_maharaj_sevekari/utils/locale_extensions.dart';
-
-enum _MenuAction { favorite, home, settings }
 
 enum ContentType { granth, aarti, bhajan, stotra, namavali, song, story }
 
@@ -179,13 +173,6 @@ class _ContentDetailScreenState extends State<ContentDetailScreen>
     );
   }
 
-  Future<void> _launchYoutube(String videoId) async {
-    final Uri url = Uri.parse('https://www.youtube.com/watch?v=$videoId');
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      // Could not launch URL
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context)!;
@@ -249,122 +236,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen>
           ],
         ),
         centerTitle: true,
-        actions: [
-          Consumer<PlaylistProvider>(
-            builder: (context, playlistProvider, child) {
-              final isFavorite = playlistProvider.isFavorite(widget.assetPath);
-              return PopupMenuButton<_MenuAction>(
-                icon: const Icon(Icons.more_vert),
-                color: theme.cardTheme.color,
-                shape: theme.cardTheme.shape,
-                elevation: theme.cardTheme.elevation,
-                onSelected: (action) async {
-                  switch (action) {
-                    case _MenuAction.favorite:
-                      final playlists = playlistProvider.playlists;
-                      if (playlists.length == 1) {
-                        final defaultPl = playlists.first;
-                        if (isFavorite) {
-                          await playlistProvider.removeAarti(
-                            defaultPl.id,
-                            widget.assetPath,
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  localizations.removedFromPlaylist,
-                                ),
-                              ),
-                            );
-                          }
-                        } else {
-                          await playlistProvider.addAarti(
-                            defaultPl.id,
-                            widget.assetPath,
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(localizations.addedToPlaylist),
-                              ),
-                            );
-                          }
-                        }
-                      } else {
-                        showAddToPlaylistModal(context, widget.assetPath);
-                      }
-                      break;
-                    case _MenuAction.home:
-                      Navigator.pushNamedAndRemoveUntil(
-                        context,
-                        Routes.home,
-                        (route) => false,
-                      );
-                      break;
-                    case _MenuAction.settings:
-                      Navigator.pushNamed(context, Routes.settings);
-                      break;
-                  }
-                },
-                itemBuilder: (context) {
-                  return [
-                    PopupMenuItem(
-                      value: _MenuAction.favorite,
-                      child: ListTile(
-                        leading: Icon(
-                          isFavorite ? Icons.favorite : Icons.favorite_border,
-                          color: isFavorite ? theme.colorScheme.error : null,
-                          size: 18,
-                        ),
-                        title: Text(
-                          isFavorite
-                              ? localizations.removedFromPlaylist
-                              : localizations.addToPlaylist,
-                          style: TextStyle(color: theme.colorScheme.onSurface),
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _MenuAction.home,
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.home,
-                          size: 18,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                        title: Text(
-                          localizations.home,
-                          style: TextStyle(color: theme.colorScheme.onSurface),
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _MenuAction.settings,
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.settings,
-                          size: 18,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                        title: Text(
-                          localizations.settings,
-                          style: TextStyle(color: theme.colorScheme.onSurface),
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                      ),
-                    ),
-                  ];
-                },
-              );
-            },
-          ),
-        ],
+        actions: [ContentDetailMenu(assetPath: widget.assetPath)],
       ),
       body: Column(
         children: [
@@ -398,7 +270,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen>
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   _buildReadTab(locale),
-                  _buildListenTab(context, locale, localizations),
+                  _buildListenTab(locale, localizations),
                 ],
               ),
             ),
@@ -678,13 +550,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen>
     );
   }
 
-  Widget _buildListenTab(
-    BuildContext context,
-    Locale locale,
-    AppLocalizations localizations,
-  ) {
-    final theme = Theme.of(context);
-
+  Widget _buildListenTab(Locale locale, AppLocalizations localizations) {
     return FutureBuilder<Map<String, dynamic>>(
       future: _contentFuture,
       builder: (context, snapshot) {
@@ -694,11 +560,6 @@ class _ContentDetailScreenState extends State<ContentDetailScreen>
           return Center(child: Text('Error: ${snapshot.error}'));
         } else if (snapshot.hasData) {
           final data = snapshot.data!;
-          final videoId = data['youtube_video_id'];
-          final title = locale.localizedContent(
-            data['title_en'] ?? '',
-            data['title_mr'] ?? '',
-          );
 
           return NotificationListener<ScrollNotification>(
             onNotification: (notification) {
@@ -711,235 +572,26 @@ class _ContentDetailScreenState extends State<ContentDetailScreen>
               }
               return false;
             },
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (widget.imagePath.isEmpty ||
-                      widget.imagePath.endsWith('/') ||
-                      widget.imagePath.endsWith('.json'))
-                    Card(
-                      elevation: theme.cardTheme.elevation,
-                      shape: theme.cardTheme.shape,
-                      color: theme.cardTheme.color,
-                      child: AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: Padding(
-                          padding: const EdgeInsets.all(24.0),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 180,
-                                height: 180,
-                                child: Image.asset(
-                                  widget.deity.imagePath,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return const Icon(Icons.image, size: 80);
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 24),
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: theme.textTheme.headlineSmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                  maxLines: 4,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    Card(
-                      elevation: theme.cardTheme.elevation,
-                      shape: theme.cardTheme.shape,
-                      clipBehavior: Clip.antiAlias,
-                      child: Image.asset(
-                        widget.imagePath,
-                        fit: BoxFit
-                            .cover, // Ensures the image covers the card area
-                        width: double.infinity,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Image.asset(
-                            widget.deity.imagePath,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                          );
-                        },
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  if (videoId != null && videoId.isNotEmpty) ...[
-                    Card(
-                      elevation: 4.0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: CrossPlatformYoutubePlayer(
-                        videoId: videoId,
-                        autoPlay: widget.autoPlay,
-                        onLaunchYoutube: () => _launchYoutube(videoId),
-                        onEnded: () {
-                          if (widget.currentIndex <
-                              widget.contentList.length - 1) {
-                            _navigateToItem(
-                              widget.currentIndex + 1,
-                              isNext: true,
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.center,
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.open_in_new, size: 16),
-                        label: const Text('Open in YouTube'),
-                        onPressed: () => _launchYoutube(videoId),
-                      ),
-                    ),
-                  ] else
-                    Card(
-                      elevation: 4.0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12.0),
-                      ),
-                      child: SizedBox(
-                        height: 200,
-                        child: Center(
-                          child: Text(localizations.videoUnavailable),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  if (widget.imagePath.isNotEmpty &&
-                      !widget.imagePath.endsWith('/') &&
-                      !widget.imagePath.endsWith('.json')) ...[
-                    Text(
-                      title,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: theme.colorScheme.secondary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                  _buildDecorativeDivider(context),
-                  const SizedBox(height: 24),
-                  if (videoId != null && videoId.isNotEmpty)
-                    Center(
-                      child: Column(
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surface,
-                              borderRadius: BorderRadius.circular(12.0),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: theme.appColors.surfaceSubtle,
-                                  spreadRadius: 1,
-                                  blurRadius: 5,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: IconButton(
-                              icon: Icon(
-                                Icons.share,
-                                color: theme.colorScheme.primary,
-                              ),
-                              onPressed: () {
-                                SharePlus.instance.share(
-                                  ShareParams(
-                                    text: localizations.contentShareMessage(
-                                      'https://www.youtube.com/watch?v=$videoId',
-                                    ),
-                                  ),
-                                );
-                              },
-                              iconSize: 32.0,
-                              padding: const EdgeInsets.all(16.0),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            localizations.share,
-                            style: TextStyle(color: theme.colorScheme.primary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 32),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16.0,
-                      vertical: 12.0,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.appColors.primarySwatch.withValues(
-                        alpha: 0.1,
-                      ),
-                      borderRadius: BorderRadius.circular(12.0),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.wifi, color: theme.colorScheme.secondary),
-                        const SizedBox(width: 8),
-                        Text(
-                          localizations.internetRequired,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.secondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+            child: ContentListenTab(
+              title: locale.localizedContent(
+                data['title_en'] ?? '',
+                data['title_mr'] ?? '',
               ),
+              videoId: data['youtube_video_id'],
+              imagePath: widget.imagePath,
+              deityImagePath: widget.deity.imagePath,
+              autoPlay: widget.autoPlay,
+              onVideoEnded: () {
+                if (widget.currentIndex < widget.contentList.length - 1) {
+                  _navigateToItem(widget.currentIndex + 1, isNext: true);
+                }
+              },
             ),
           );
         } else {
           return Center(child: Text(localizations.noDataAvailable));
         }
       },
-    );
-  }
-
-  Widget _buildDecorativeDivider(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          height: 1,
-          width: 50,
-          color: theme.appColors.primarySwatch[200],
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Icon(
-            Icons.music_note,
-            color: theme.appColors.primarySwatch[400],
-          ),
-        ),
-        Container(
-          height: 1,
-          width: 50,
-          color: theme.appColors.primarySwatch[200],
-        ),
-      ],
     );
   }
 }
