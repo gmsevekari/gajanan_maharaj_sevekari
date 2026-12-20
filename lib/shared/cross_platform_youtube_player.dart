@@ -9,6 +9,11 @@ class CrossPlatformYoutubePlayer extends StatefulWidget {
   final VoidCallback? onEnded;
   final double aspectRatio;
 
+  /// By default [onEnded] is not called once something covers the player,
+  /// because most callers move on by replacing the top screen. Set this when
+  /// [onEnded] only changes what this screen shows.
+  final bool reportEndWhenCovered;
+
   const CrossPlatformYoutubePlayer({
     super.key,
     required this.videoId,
@@ -16,6 +21,7 @@ class CrossPlatformYoutubePlayer extends StatefulWidget {
     this.onLaunchYoutube,
     this.onEnded,
     this.aspectRatio = 16 / 9,
+    this.reportEndWhenCovered = false,
   });
 
   @override
@@ -44,9 +50,16 @@ class _CrossPlatformYoutubePlayerState
     );
     _controller!.listen((event) {
       if (event.playerState == PlayerState.ended) {
-        widget.onEnded?.call();
+        _onVideoEnded();
       }
     });
+  }
+
+  void _onVideoEnded() {
+    if (!mounted) return;
+    final isCovered = !(ModalRoute.of(context)?.isCurrent ?? true);
+    if (isCovered && !widget.reportEndWhenCovered) return;
+    widget.onEnded?.call();
   }
 
   @override

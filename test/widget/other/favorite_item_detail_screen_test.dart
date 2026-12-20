@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,11 @@ import 'package:gajanan_maharaj_sevekari/settings/font_provider.dart';
 import 'package:gajanan_maharaj_sevekari/settings/theme_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+
+import '../../helpers/fake_webview_platform.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,7 +57,11 @@ void main() {
     });
   }
 
-  Widget buildScreen(Locale locale) {
+  Widget buildScreen(
+    Locale locale, {
+    List<Map<String, String>>? items,
+    PlaybackMode mode = PlaybackMode.reading,
+  }) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<FontProvider>(create: (_) => FontProvider()),
@@ -66,16 +76,18 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: FavoriteItemDetailScreen(
           deity: deity,
-          contentList: const [
-            {
-              'title_en': 'Gajanan Bavanni',
-              'title_mr': 'गजानन बावनन्नी',
-              'assetPath': contentAsset,
-            },
-          ],
+          contentList:
+              items ??
+              const [
+                {
+                  'title_en': 'Gajanan Bavanni',
+                  'title_mr': 'गजानन बावनन्नी',
+                  'assetPath': contentAsset,
+                },
+              ],
           initialIndex: 0,
           playlistName: 'Favorites',
-          mode: PlaybackMode.reading,
+          mode: mode,
         ),
       ),
     );
@@ -88,6 +100,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   }
 
+  setUpAll(() => WebViewPlatform.instance = FakeWebViewPlatform());
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('en_MR shows the Marathi title and body', (tester) async {
@@ -112,5 +125,74 @@ void main() {
     expect(find.text('Gajanan Bavanni'), findsWidgets);
     expect(find.text('English body'), findsOneWidget);
     expect(find.text('गजानन बावनन्नी'), findsNothing);
+  });
+
+  // The playlist moves on in place, so it need not be the screen on top.
+  testWidgets('plays on to the next text while another screen covers it', (
+    tester,
+  ) async {
+    const assets = [
+      'resources/test/video_1.json',
+      'resources/test/video_2.json',
+    ];
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+      'flutter/assets',
+      (message) async {
+        final key = utf8.decode(message!.buffer.asUint8List());
+        if (assets.contains(key)) {
+          return ByteData.sublistView(
+            utf8.encode(jsonEncode({'youtube_video_id': 'dQw4w9WgXcQ'})),
+          );
+        }
+        // The player's own page comes from the build.
+        final file = File('build/unit_test_assets/${Uri.decodeFull(key)}');
+        return file.existsSync()
+            ? ByteData.sublistView(file.readAsBytesSync())
+            : null;
+      },
+    );
+    addTearDown(() {
+      assets.forEach(rootBundle.evict);
+      tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+        'flutter/assets',
+        null,
+      );
+    });
+    await tester.pumpWidget(
+      buildScreen(
+        const Locale('en'),
+        mode: PlaybackMode.video,
+        items: const [
+          {
+            'title_en': 'One',
+            'title_mr': 'One',
+            'assetPath': 'resources/test/video_1.json',
+          },
+          {
+            'title_en': 'Two',
+            'title_mr': 'Two',
+            'assetPath': 'resources/test/video_2.json',
+          },
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final controller = tester
+        .widget<YoutubePlayer>(find.byType(YoutubePlayer))
+        .controller;
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    await tester.pumpAndSettle();
+
+    controller.update(playerState: PlayerState.ended);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    navigator.pop();
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppBar, 'Two'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 31));
   });
 }

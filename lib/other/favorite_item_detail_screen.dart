@@ -238,7 +238,8 @@ class _FavoriteItemDetailScreenState extends State<FavoriteItemDetailScreen> {
   }
 
   Widget _buildListPane(ThemeData theme, Locale locale) {
-    return Container(
+    // Material, not a coloured box, so the playing item's highlight shows.
+    return Material(
       color: theme.colorScheme.surface,
       child: ListView.separated(
         itemCount: widget.contentList.length,
@@ -400,6 +401,7 @@ class _FavoriteItemDetailScreenState extends State<FavoriteItemDetailScreen> {
                 videoId: videoId,
                 autoPlay: true,
                 onEnded: _playNext,
+                reportEndWhenCovered: true,
               ),
             ),
             const SizedBox(height: 8),
