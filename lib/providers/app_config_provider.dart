@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:gajanan_maharaj_sevekari/models/app_config.dart';
 import 'package:gajanan_maharaj_sevekari/models/search_result.dart';
 import 'package:gajanan_maharaj_sevekari/shared/content_detail_screen.dart';
+import 'package:gajanan_maharaj_sevekari/shared/content_lookup.dart';
 
 class AppConfigProvider extends ChangeNotifier {
   AppConfig? _appConfig;
@@ -32,134 +33,103 @@ class AppConfigProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Texts whose title or body holds [query]; everything for a blank one.
   Future<List<SearchResult>> searchContent(
     String query,
     String localeCode,
   ) async {
-    if (_appConfig == null) return [];
+    final config = _appConfig;
+    if (config == null) return [];
 
     final lowerQuery = query.trim().toLowerCase();
-    final List<SearchResult> results = [];
-
-    // Helper function to search within a ContentContainer (NityopasanaContent or AartiCategoryConfig)
-    Future<void> searchInContainer(
-      DeityConfig deity,
-      ContentContainer container,
-      ContentType contentType,
-    ) async {
-      final parentTextDir = container.textResourceDirectory;
-      final parentImageDir = container.imageResourceDirectory;
-
-      for (var item in container.files) {
-        final textPath =
-            '${item.textResourceDirectory ?? parentTextDir}/${item.file}';
-        final imagePath =
-            '${item.imageResourceDirectory ?? parentImageDir}/${item.image}';
-
-        try {
-          final String response = await rootBundle.loadString(textPath);
-          final data = json.decode(response);
-
-          final titleEn = data['title_en'] as String? ?? '';
-          final titleMr = data['title_mr'] as String? ?? '';
-          final contentEn = data['content_en'] as String? ?? '';
-          final contentMr = data['content_mr'] as String? ?? '';
-
-          if (lowerQuery.isEmpty ||
-              titleEn.toLowerCase().contains(lowerQuery) ||
-              titleMr.toLowerCase().contains(lowerQuery) ||
-              contentEn.toLowerCase().contains(lowerQuery) ||
-              contentMr.toLowerCase().contains(lowerQuery)) {
-            results.add(
-              SearchResult(
-                deity: deity,
-                contentType: contentType,
-                titleEn: titleEn,
-                titleMr: titleMr,
-                imagePath: imagePath,
-                textResourcePath: textPath,
-                youtubeVideoId: data['youtube_video_id'] as String? ?? '',
-                contentContainer: container,
-              ),
-            );
-          }
-        } catch (e) {
-          // Ignore files that cannot be read or parsed properly
-        }
+    final results = <SearchResult>[];
+    for (final deity in config.deities) {
+      for (final (contentType, container) in contentContainersOf(deity)) {
+        results.addAll(
+          await _searchContainer(deity, contentType, container, lowerQuery),
+        );
       }
+      final namavali = await _searchNamavali(deity, lowerQuery);
+      if (namavali != null) results.add(namavali);
     }
-
-    for (var deity in _appConfig!.deities) {
-      if (deity.nityopasana.granth != null) {
-        await searchInContainer(
-          deity,
-          deity.nityopasana.granth!,
-          ContentType.granth,
-        );
-      }
-      if (deity.nityopasana.stotras != null) {
-        await searchInContainer(
-          deity,
-          deity.nityopasana.stotras!,
-          ContentType.stotra,
-        );
-      }
-      if (deity.nityopasana.bhajans != null) {
-        await searchInContainer(
-          deity,
-          deity.nityopasana.bhajans!,
-          ContentType.bhajan,
-        );
-      }
-      if (deity.nityopasana.aartis != null) {
-        if (deity.nityopasana.aartis is AartiContent) {
-          for (var category
-              in (deity.nityopasana.aartis as AartiContent).categories) {
-            await searchInContainer(deity, category, ContentType.aarti);
-          }
-        } else if (deity.nityopasana.aartis is NityopasanaContent) {
-          await searchInContainer(
-            deity,
-            deity.nityopasana.aartis as NityopasanaContent,
-            ContentType.aarti,
-          );
-        }
-      }
-      if (deity.nityopasana.namavali != null) {
-        final n = deity.nityopasana.namavali!;
-        final textPath = '${n.textResourceDirectory}/${n.file}';
-        final imagePath = '${n.imageResourceDirectory}/${n.image}';
-        try {
-          final String response = await rootBundle.loadString(textPath);
-          final data = json.decode(response);
-          final titleEn = data['title_en'] as String? ?? '';
-          final titleMr = data['title_mr'] as String? ?? '';
-          final contentEn = data['content_en'] as String? ?? '';
-          final contentMr = data['content_mr'] as String? ?? '';
-
-          if (lowerQuery.isEmpty ||
-              titleEn.toLowerCase().contains(lowerQuery) ||
-              titleMr.toLowerCase().contains(lowerQuery) ||
-              contentEn.toLowerCase().contains(lowerQuery) ||
-              contentMr.toLowerCase().contains(lowerQuery)) {
-            results.add(
-              SearchResult(
-                deity: deity,
-                contentType: ContentType.namavali,
-                titleEn: titleEn,
-                titleMr: titleMr,
-                imagePath: imagePath,
-                textResourcePath: textPath,
-                youtubeVideoId: data['youtube_video_id'] as String? ?? '',
-              ),
-            );
-          }
-        } catch (e) {
-          // ignore
-        }
-      }
-    }
-
     return results;
+  }
+
+  Future<List<SearchResult>> _searchContainer(
+    DeityConfig deity,
+    ContentType contentType,
+    ContentContainer container,
+    String query,
+  ) async {
+    final textPaths = textPathsOf(container);
+    final results = <SearchResult>[];
+    for (var i = 0; i < textPaths.length; i++) {
+      final item = container.files[i];
+      final imageDir =
+          item.imageResourceDirectory ?? container.imageResourceDirectory;
+      final result = await _matchingResult(
+        deity,
+        contentType,
+        query,
+        textPath: textPaths[i],
+        imagePath: '$imageDir/${item.image}',
+        container: container,
+      );
+      if (result != null) results.add(result);
+    }
+    return results;
+  }
+
+  /// The namavali is one list of names, outside the other containers.
+  Future<SearchResult?> _searchNamavali(DeityConfig deity, String query) async {
+    final namavali = deity.nityopasana.namavali;
+    if (namavali == null) return null;
+
+    return _matchingResult(
+      deity,
+      ContentType.namavali,
+      query,
+      textPath: '${namavali.textResourceDirectory}/${namavali.file}',
+      imagePath: '${namavali.imageResourceDirectory}/${namavali.image}',
+    );
+  }
+
+  /// The result for the file at [textPath] when it holds [query]; null when it
+  /// does not, or cannot be read.
+  Future<SearchResult?> _matchingResult(
+    DeityConfig deity,
+    ContentType contentType,
+    String query, {
+    required String textPath,
+    required String imagePath,
+    ContentContainer? container,
+  }) async {
+    // Everything that reads the file is in here, wrong field types included.
+    try {
+      final data =
+          json.decode(await rootBundle.loadString(textPath))
+              as Map<String, dynamic>;
+      const fields = ['title_en', 'title_mr', 'content_en', 'content_mr'];
+      final matches =
+          query.isEmpty ||
+          fields.any(
+            (field) =>
+                (data[field] as String? ?? '').toLowerCase().contains(query),
+          );
+      if (!matches) return null;
+      return SearchResult(
+        deity: deity,
+        contentType: contentType,
+        titleEn: data['title_en'] as String? ?? '',
+        titleMr: data['title_mr'] as String? ?? '',
+        imagePath: imagePath,
+        textResourcePath: textPath,
+        youtubeVideoId: data['youtube_video_id'] as String? ?? '',
+        contentContainer: container,
+      );
+    } catch (e) {
+      debugPrint('Search skipped $textPath: $e');
+      return null;
+    }
   }
 }

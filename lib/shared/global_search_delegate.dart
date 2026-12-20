@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/models/search_result.dart';
 import 'package:gajanan_maharaj_sevekari/providers/app_config_provider.dart';
@@ -107,7 +108,12 @@ class GlobalSearchDelegate extends SearchDelegate {
           itemCount: results.length,
           itemBuilder: (context, index) {
             final result = results[index];
-            final title = locale == 'mr' ? result.titleMr : result.titleEn;
+            final isNamavali = result.contentType == ContentType.namavali;
+            final title = isNamavali
+                ? localizations.namavaliTitle
+                : locale == 'mr'
+                ? result.titleMr
+                : result.titleEn;
             final deityName = locale == 'mr'
                 ? result.deity.nameMr
                 : result.deity.nameEn;
@@ -136,6 +142,14 @@ class GlobalSearchDelegate extends SearchDelegate {
                   size: 16.0,
                 ),
                 onTap: () {
+                  if (isNamavali) {
+                    Navigator.pushNamed(
+                      context,
+                      Routes.namavali,
+                      arguments: result.deity,
+                    );
+                    return;
+                  }
                   final contentList = [
                     {
                       'title_mr': result.titleMr,
