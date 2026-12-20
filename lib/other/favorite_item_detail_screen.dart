@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/models/app_config.dart';
 import 'package:gajanan_maharaj_sevekari/settings/font_provider.dart';
+import 'package:gajanan_maharaj_sevekari/shared/content_share_button.dart';
 import 'package:gajanan_maharaj_sevekari/shared/cross_platform_youtube_player.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:provider/provider.dart';
@@ -61,7 +62,9 @@ class _FavoriteItemDetailScreenState extends State<FavoriteItemDetailScreen> {
         _isLoadingContent = false;
       });
     } catch (e) {
+      debugPrint('Could not load the favourite text: $e');
       setState(() {
+        _currentContentData = null;
         _isLoadingContent = false;
       });
     }
@@ -289,9 +292,7 @@ class _FavoriteItemDetailScreenState extends State<FavoriteItemDetailScreen> {
     }
 
     final theme = Theme.of(context);
-    final contentKey = locale.useMarathiContent
-        ? 'content_mr'
-        : 'content_en';
+    final contentKey = locale.useMarathiContent ? 'content_mr' : 'content_en';
     final text = (val) {
       if (val != null && val.toString().isNotEmpty) return val.toString();
       final enVal = _currentContentData!['content_en'];
@@ -341,6 +342,11 @@ class _FavoriteItemDetailScreenState extends State<FavoriteItemDetailScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  ContentShareButton(
+                    content: _currentContentData,
+                    assetPath: widget.contentList[_currentIndex]['assetPath']!,
+                  ),
+                  const SizedBox(height: 8),
                   FloatingActionButton(
                     heroTag: 'addSizePlayback',
                     mini: true,

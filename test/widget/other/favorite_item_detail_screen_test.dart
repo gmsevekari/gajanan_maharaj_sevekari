@@ -127,6 +127,43 @@ void main() {
     expect(find.text('गजानन बावनन्नी'), findsNothing);
   });
 
+  testWidgets('offers to share the text, above the size buttons', (
+    tester,
+  ) async {
+    await pumpScreen(tester, const Locale('en'));
+
+    final share = find.byTooltip('Share');
+    expect(share, findsOneWidget);
+    expect(
+      tester.getBottomLeft(share).dy,
+      lessThan(tester.getTopLeft(find.byIcon(Icons.add)).dy),
+    );
+  });
+
+  testWidgets('does not share the last text for one that will not load', (
+    tester,
+  ) async {
+    mockContentAsset();
+    await tester.pumpWidget(
+      buildScreen(
+        const Locale('en'),
+        items: const [
+          {'title_en': 'One', 'title_mr': 'One', 'assetPath': contentAsset},
+          {'title_en': 'Two', 'title_mr': 'Two', 'assetPath': 'missing.json'},
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byIcon(Icons.arrow_forward_ios));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('No content available.'), findsOneWidget);
+    expect(find.byTooltip('Share'), findsNothing);
+  });
+
   // The playlist moves on in place, so it need not be the screen on top.
   testWidgets('plays on to the next text while another screen covers it', (
     tester,
