@@ -54,13 +54,14 @@ List<String>? _contentSegments(Uri uri) {
   return path.sublist(1);
 }
 
-/// The title, the text as shown on screen, and the link, a blank line apart.
+/// The title, the link and the text as shown on screen, a blank line apart.
+/// The link comes first so that apps which cut long messages short keep it.
 String contentShareText({
   required String title,
   required String body,
   Uri? link,
 }) => [
   title.trim(),
-  body.trim(),
   link?.toString() ?? '',
+  body.trim(),
 ].where((part) => part.isNotEmpty).join('\n\n');

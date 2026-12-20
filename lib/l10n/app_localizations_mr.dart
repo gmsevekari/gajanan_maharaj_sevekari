@@ -1430,6 +1430,9 @@ class AppLocalizationsMr extends AppLocalizations {
   String get inviteLinkCopied => 'निमंत्रण लिंक क्लिपबोर्डवर कॉपी केली';
 
   @override
+  String get textCopiedToClipboard => 'मजकूर क्लिपबोर्डवर कॉपी केला';
+
+  @override
   String get joinCodeLabel => 'जॉईन कोड';
 
   @override

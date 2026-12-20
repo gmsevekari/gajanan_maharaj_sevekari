@@ -196,7 +196,7 @@ void main() {
       ) async {
         final shared = await share(tester, const Locale('en'));
 
-        expect(shared['text'], 'Gajanan Bavanni\n\nEnglish body\n\n$link');
+        expect(shared['text'], 'Gajanan Bavanni\n\n$link\n\nEnglish body');
         // iPad needs to know where to point the share sheet.
         expect(shared['originWidth'], greaterThan(0));
       });
@@ -204,7 +204,7 @@ void main() {
       testWidgets('shares the Marathi text when that is shown', (tester) async {
         final shared = await share(tester, const Locale('mr'));
 
-        expect(shared['text'], 'गजानन बावनन्नी\n\nमराठी मजकूर\n\n$link');
+        expect(shared['text'], 'गजानन बावनन्नी\n\n$link\n\nमराठी मजकूर');
       });
 
       testWidgets('sits above the flag button, styled like it', (tester) async {

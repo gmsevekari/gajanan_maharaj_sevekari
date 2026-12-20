@@ -1427,6 +1427,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inviteLinkCopied => 'Invite Link copied to clipboard';
 
   @override
+  String get textCopiedToClipboard => 'Text copied to clipboard';
+
+  @override
   String get joinCodeLabel => 'Join Code';
 
   @override
@@ -4235,6 +4238,9 @@ class AppLocalizationsEnMr extends AppLocalizationsEn {
 
   @override
   String get inviteLinkCopied => 'निमंत्रण Link clipboard वर copy केली';
+
+  @override
+  String get textCopiedToClipboard => 'मजकूर clipboard वर copy केला';
 
   @override
   String get joinCodeLabel => 'Join Code';

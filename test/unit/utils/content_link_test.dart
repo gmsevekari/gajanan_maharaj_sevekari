@@ -60,14 +60,16 @@ void main() {
   });
 
   group('contentShareText', () {
-    test('keeps the line breaks of the text, between title and link', () {
+    // The link comes before the text, so that apps which cut long messages
+    // short still keep it.
+    test('puts the link under the title and keeps line breaks', () {
       final message = contentShareText(
         title: 'गजानन बावन्नी',
         body: 'ओळ एक\nओळ दोन\n\nओळ तीन\n',
         link: Uri.parse(_link),
       );
 
-      expect(message, 'गजानन बावन्नी\n\nओळ एक\nओळ दोन\n\nओळ तीन\n\n$_link');
+      expect(message, 'गजानन बावन्नी\n\n$_link\n\nओळ एक\nओळ दोन\n\nओळ तीन');
     });
 
     test('leaves out what is missing', () {

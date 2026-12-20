@@ -2784,6 +2784,12 @@ abstract class AppLocalizations {
   /// **'Invite Link copied to clipboard'**
   String get inviteLinkCopied;
 
+  /// No description provided for @textCopiedToClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Text copied to clipboard'**
+  String get textCopiedToClipboard;
+
   /// No description provided for @joinCodeLabel.
   ///
   /// In en, this message translates to:
