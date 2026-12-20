@@ -166,7 +166,7 @@ class _MyAppState extends State<MyApp> {
     // 0. Deduplicate links (prevents Android cold-boot double-triggers)
     if (!DeepLinkManager.shouldHandle(uri)) return;
 
-    debugPrint('Deep Link Received: $uri');
+    debugPrint('Deep Link Received: ${DeepLinkManager.redacted(uri)}');
 
     final contentPath = assetPathFromContentLink(uri);
     if (contentPath != null) {
@@ -210,7 +210,7 @@ class _MyAppState extends State<MyApp> {
       return;
     }
     if (joinCode != null && !codeRegExp.hasMatch(joinCode)) {
-      debugPrint('Deep Link: Invalid joinCode rejected: $joinCode');
+      debugPrint('Deep Link: Invalid joinCode rejected');
       return;
     }
 
@@ -237,46 +237,33 @@ class _MyAppState extends State<MyApp> {
             ? "Namjap"
             : isSignup
             ? "Signup"
-            : "Parayan"} ID: $id with code: $joinCode',
+            : "Parayan"} ID: $id',
       );
       _openLinkedRoute(routeName, {'id': id, 'joinCode': joinCode});
     }
   }
 
-  /// Opens [routeName] now, or leaves it for the splash screen at startup.
+  /// Opens [routeName] now, or leaves it for the splash or onboarding screen
+  /// while the app is still starting.
   void _openLinkedRoute(String routeName, Map<String, String?> arguments) {
-    DeepLinkManager.setPendingRoute(routeName, arguments);
-
-    // ONLY navigate directly if the app is already past the Splash screen.
-    // During startup, SplashScreen will consume the result from consumePendingRoute().
-    final navState = NavigatorService.navigatorKey.currentState;
-    bool isAtSplash = true;
-    navState?.popUntil((route) {
-      if (route.settings.name != Routes.splash) {
-        isAtSplash = false;
-      }
-      return true;
-    });
-
-    if (navState != null && !isAtSplash) {
-      _safeNavigate(routeName, arguments);
-    } else {
-      debugPrint(
-        '[DeepLinkManager] App is starting. Deferring navigation to SplashScreen.',
-      );
-    }
-  }
-
-  void _safeNavigate(String routeName, dynamic arguments) {
-    final state = NavigatorService.navigatorKey.currentState;
-    if (state == null) {
-      debugPrint('Navigator state is null, retrying in 500ms...');
-      Future.delayed(const Duration(milliseconds: 500), () {
-        _safeNavigate(routeName, arguments);
-      });
+    final navigator = NavigatorService.navigatorKey.currentState;
+    if (navigator == null || _isStillStarting(navigator)) {
+      DeepLinkManager.setPendingRoute(routeName, arguments);
       return;
     }
-    state.pushNamed(routeName, arguments: arguments);
+    // Opened here, so nothing is left for a later screen to open again.
+    DeepLinkManager.consumePendingRoute();
+    navigator.pushNamed(routeName, arguments: arguments);
+  }
+
+  bool _isStillStarting(NavigatorState navigator) {
+    String? current;
+    // Reads the top route without popping it.
+    navigator.popUntil((route) {
+      current = route.settings.name;
+      return true;
+    });
+    return current == Routes.splash || current == Routes.onboarding;
   }
 
   @override

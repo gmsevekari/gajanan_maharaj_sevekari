@@ -7,11 +7,16 @@ class DeepLinkManager {
   static DateTime? _lastHandledTime;
 
   static void setPendingRoute(String route, dynamic arguments) {
-    debugPrint(
-      '[DeepLinkManager] Setting pending route: $route with args: $arguments',
-    );
+    debugPrint('[DeepLinkManager] Setting pending route: $route');
     _pendingRoute = route;
     _pendingArguments = arguments;
+  }
+
+  /// [uri] as it may be logged: its query can hold a join code.
+  static String redacted(Uri uri) {
+    final text = '$uri';
+    final query = text.indexOf('?');
+    return query == -1 ? text : '${text.substring(0, query)}?…';
   }
 
   /// Checks if a URI should be handled, preventing duplicate triggers
@@ -21,7 +26,7 @@ class DeepLinkManager {
     if (_lastHandledUri == uri &&
         _lastHandledTime != null &&
         now.difference(_lastHandledTime!).inMilliseconds < 1000) {
-      debugPrint('[DeepLinkManager] Ignoring duplicate URI: $uri');
+      debugPrint('[DeepLinkManager] Ignoring duplicate URI: ${redacted(uri)}');
       return false;
     }
     _lastHandledUri = uri;
