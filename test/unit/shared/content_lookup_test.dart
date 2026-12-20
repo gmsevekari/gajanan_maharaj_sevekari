@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gajanan_maharaj_sevekari/models/app_config.dart';
@@ -22,6 +23,19 @@ class _FileBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async =>
       ByteData.sublistView(File(key).readAsBytesSync());
+}
+
+class _MapBundle extends CachingAssetBundle {
+  _MapBundle(this.files);
+
+  final Map<String, String> files;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final text = files[key];
+    if (text == null) throw FlutterError('No asset $key');
+    return ByteData.sublistView(utf8.encode(text));
+  }
 }
 
 const _adhyay3 = 'resources/texts/gajanan_maharaj/granth/adhyay_3.json';
@@ -72,6 +86,39 @@ void main() {
       expect(items[found.index]['assetPath'], _adhyay3);
       expect(items[found.index]['title_en'], isNotEmpty);
       expect(items[found.index]['imagePath'], contains('granth'));
+    });
+
+    test('keeps an item with a missing field and drops a broken one', () async {
+      final container = NityopasanaContent(
+        titleKey: '',
+        contentType: 'song',
+        regions: const [],
+        icon: '',
+        textResourceDirectory: 'texts',
+        imageResourceDirectory: 'images',
+        files: [
+          for (final name in ['whole', 'bare', 'broken', 'odd', 'absent'])
+            ContentItem(file: '$name.json', image: '$name.png'),
+        ],
+      );
+
+      final items = await loadContentList(
+        container,
+        bundle: _MapBundle({
+          'texts/whole.json': '{"title_en": "Whole", "youtube_video_id": "v"}',
+          'texts/bare.json': '{}',
+          'texts/broken.json': 'not json',
+          'texts/odd.json': '{"title_en": 108}',
+        }),
+      );
+
+      expect(items.map((i) => i['assetPath']), [
+        'texts/whole.json',
+        'texts/bare.json',
+      ]);
+      expect(items.first['title_en'], 'Whole');
+      expect(items.last['title_en'], '');
+      expect(items.last['youtube_video_id'], '');
     });
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:gajanan_maharaj_sevekari/models/app_config.dart';
 import 'package:gajanan_maharaj_sevekari/shared/content_detail_screen.dart';
@@ -59,7 +60,8 @@ ContentLocation? findContent(Iterable<DeityConfig> deities, String assetPath) {
   return null;
 }
 
-/// The items of [container] as the detail screen expects them.
+/// The items of [container] as the list and detail screens expect them. A file
+/// that cannot be read is left out, so that it does not take the rest with it.
 Future<List<Map<String, String>>> loadContentList(
   ContentContainer container, {
   AssetBundle? bundle,
@@ -72,16 +74,22 @@ Future<List<Map<String, String>>> loadContentList(
     final item = container.files[i];
     final imageDir =
         item.imageResourceDirectory ?? container.imageResourceDirectory;
-    final data = json.decode(await assets.loadString(textPaths[i]));
-
-    items.add({
-      'title_mr': data['title_mr']!,
-      'title_en': data['title_en']!,
-      'fileName': item.file,
-      'imagePath': '$imageDir/${item.image}',
-      'assetPath': textPaths[i],
-      'youtube_video_id': data['youtube_video_id']!,
-    });
+    // Everything that reads the file is in here, wrong field types included.
+    try {
+      final data =
+          json.decode(await assets.loadString(textPaths[i]))
+              as Map<String, dynamic>;
+      items.add({
+        'title_mr': data['title_mr'] as String? ?? '',
+        'title_en': data['title_en'] as String? ?? '',
+        'fileName': item.file,
+        'imagePath': '$imageDir/${item.image}',
+        'assetPath': textPaths[i],
+        'youtube_video_id': data['youtube_video_id'] as String? ?? '',
+      });
+    } catch (e) {
+      debugPrint('Left out of the list, ${textPaths[i]}: $e');
+    }
   }
   return items;
 }

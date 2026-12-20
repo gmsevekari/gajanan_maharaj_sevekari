@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/providers/app_config_provider.dart';
 import 'package:gajanan_maharaj_sevekari/shared/content_detail_screen.dart';
@@ -44,21 +43,22 @@ class _LinkedContentScreenState extends State<LinkedContentScreen> {
     return FutureBuilder<List<Map<String, String>>>(
       future: _contentList,
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          debugPrint('Could not open linked content: ${snapshot.error}');
-          return const _Unavailable();
-        }
         final items = snapshot.data;
         if (items == null) {
           return const Scaffold(body: Center(child: ThemedLoadingIndicator()));
         }
+        // Found by path: files that could not be read are not in the list.
+        final index = items.indexWhere(
+          (item) => item['assetPath'] == widget.assetPath,
+        );
+        if (index == -1) return const _Unavailable();
         return ContentDetailScreen(
           deity: location.deity,
           contentType: location.contentType,
           contentList: items,
-          currentIndex: location.index,
+          currentIndex: index,
           assetPath: widget.assetPath,
-          imagePath: items[location.index]['imagePath']!,
+          imagePath: items[index]['imagePath']!,
         );
       },
     );

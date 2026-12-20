@@ -46,6 +46,22 @@ class _FileBundle extends CachingAssetBundle {
       File(key).readAsStringSync();
 }
 
+/// The shipped files, with one of them damaged.
+class _BrokenFile extends _FileBundle {
+  _BrokenFile(this.broken);
+
+  final String broken;
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async =>
+      key == broken ? 'not json' : super.loadString(key, cache: cache);
+}
+
+class _EmptyBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async => throw FlutterError('No asset');
+}
+
 void main() {
   late PlaylistProvider playlistProvider;
 
@@ -55,7 +71,11 @@ void main() {
     await playlistProvider.init();
   });
 
-  Future<void> open(WidgetTester tester, String assetPath) async {
+  Future<void> open(
+    WidgetTester tester,
+    String assetPath, {
+    AssetBundle? bundle,
+  }) async {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -74,14 +94,13 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: LinkedContentScreen(
             assetPath: assetPath,
-            bundle: _FileBundle(),
+            bundle: bundle ?? _FileBundle(),
           ),
         ),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    while (tester.takeException() != null) {}
   }
 
   testWidgets('opens the linked text in its place in the list', (tester) async {
@@ -101,6 +120,35 @@ void main() {
       screen.imagePath,
       screen.contentList[screen.currentIndex]['imagePath'],
     );
+  });
+
+  testWidgets('keeps its place when an earlier text is broken', (tester) async {
+    const path = 'resources/texts/gajanan_maharaj/granth/adhyay_3.json';
+
+    await open(
+      tester,
+      path,
+      bundle: _BrokenFile(
+        'resources/texts/gajanan_maharaj/granth/adhyay_1.json',
+      ),
+    );
+
+    final screen = tester.widget<ContentDetailScreen>(
+      find.byType(ContentDetailScreen),
+    );
+    expect(screen.contentList.length, 20);
+    expect(screen.contentList[screen.currentIndex]['assetPath'], path);
+  });
+
+  testWidgets('says so when the linked file cannot be read', (tester) async {
+    await open(
+      tester,
+      'resources/texts/gajanan_maharaj/granth/adhyay_3.json',
+      bundle: _EmptyBundle(),
+    );
+
+    expect(find.byType(ContentDetailScreen), findsNothing);
+    expect(find.text('No data available'), findsOneWidget);
   });
 
   testWidgets('says so when the app does not have the text', (tester) async {
