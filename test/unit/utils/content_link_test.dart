@@ -79,6 +79,19 @@ void main() {
   });
 
   group('platform setup for content links', () {
+    test('Android lists only real signing certificates', () {
+      final links = jsonDecode(
+        File('web/.well-known/assetlinks.json').readAsStringSync(),
+      );
+      final fingerprints =
+          (links[0]['target']['sha256_cert_fingerprints'] as List)
+              .cast<String>();
+
+      expect(fingerprints, isNotEmpty);
+      // A made-up one counts upwards: 00:11:22:33...
+      expect(fingerprints.where((f) => f.contains('00:11:22:33')), isEmpty);
+    });
+
     test('iPhones open content links and still open the older ones', () {
       final association = jsonDecode(
         File('web/.well-known/apple-app-site-association').readAsStringSync(),
