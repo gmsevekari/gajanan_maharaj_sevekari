@@ -32,6 +32,10 @@ class MySignupsScreen extends StatefulWidget {
   final String signupId;
   final String deviceId;
 
+  /// Optional Firebase Auth UID (anonymous or signed-in) used to load
+  /// server-booked sponsorship entries alongside legacy [deviceId] entries.
+  final String? ownerUid;
+
   /// The sign-up's group, used for the country code a new phone number
   /// starts with when editing an entry.
   final String? groupId;
@@ -66,6 +70,7 @@ class MySignupsScreen extends StatefulWidget {
     super.key,
     required this.signupId,
     required this.deviceId,
+    this.ownerUid,
     this.groupId,
     this.requiresJoinCode = false,
     this.firestore,
@@ -93,9 +98,10 @@ class _MySignupsScreenState extends State<MySignupsScreen>
     _service =
         widget.signupService ?? SignupService(firestore: widget.firestore);
     _tabController = TabController(length: 2, vsync: this);
-    _entriesStream = _service.getEntriesByDevice(
+    _entriesStream = _service.getMyEntries(
       widget.signupId,
-      widget.deviceId,
+      deviceId: widget.deviceId,
+      ownerUid: widget.ownerUid,
     );
     _slotsStream = _service.getSlots(widget.signupId);
     _reminders =
@@ -225,7 +231,17 @@ class _MySignupsScreenState extends State<MySignupsScreen>
 
   Future<void> _cancelEntry(SignupEntry entry, AppLocalizations l10n) async {
     try {
-      await _service.cancelEntry(widget.signupId, entry.id!);
+      if (entry.ownerUid != null && entry.ownerUid!.isNotEmpty) {
+        final res = await _service.cancelEntryViaFunction(
+          signupId: widget.signupId,
+          entryId: entry.id!,
+        );
+        if (res['status'] != 'SUCCESS') {
+          throw Exception('cancelEntry failed: ${res['status']}');
+        }
+      } else {
+        await _service.cancelEntry(widget.signupId, entry.id!);
+      }
       unawaited(_syncReminders());
       if (!mounted) return;
       ScaffoldMessenger.of(context)

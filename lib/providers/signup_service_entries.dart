@@ -496,4 +496,52 @@ mixin _SignupServiceEntries {
               .toList(),
         );
   }
+
+  /// Streams entries belonging to the current devotee on [signupId], combining
+  /// anonymous-Auth [ownerUid] entries with legacy [deviceId] entries without
+  /// duplicates.
+  Stream<List<SignupEntry>> getMyEntries(
+    String signupId, {
+    required String deviceId,
+    String? ownerUid,
+  }) {
+    if (ownerUid == null || ownerUid.isEmpty) {
+      return getEntriesByDevice(signupId, deviceId);
+    }
+    late final StreamController<List<SignupEntry>> controller;
+    List<SignupEntry> byOwner = const [];
+    List<SignupEntry> byDevice = const [];
+    StreamSubscription<List<SignupEntry>>? ownerSub;
+    StreamSubscription<List<SignupEntry>>? deviceSub;
+
+    void emitMerged() {
+      if (controller.isClosed) return;
+      final merged = <String, SignupEntry>{};
+      for (final e in byDevice) {
+        if (e.id != null) merged[e.id!] = e;
+      }
+      for (final e in byOwner) {
+        if (e.id != null) merged[e.id!] = e;
+      }
+      controller.add(merged.values.toList());
+    }
+
+    controller = StreamController<List<SignupEntry>>(
+      onListen: () {
+        ownerSub = getEntriesByOwner(signupId, ownerUid).listen((list) {
+          byOwner = list;
+          emitMerged();
+        }, onError: controller.addError);
+        deviceSub = getEntriesByDevice(signupId, deviceId).listen((list) {
+          byDevice = list;
+          emitMerged();
+        }, onError: controller.addError);
+      },
+      onCancel: () async {
+        await ownerSub?.cancel();
+        await deviceSub?.cancel();
+      },
+    );
+    return controller.stream;
+  }
 }

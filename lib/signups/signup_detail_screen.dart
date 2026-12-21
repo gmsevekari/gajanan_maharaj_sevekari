@@ -11,6 +11,7 @@ import 'package:gajanan_maharaj_sevekari/signups/signup_entries_screen.dart';
 import 'package:gajanan_maharaj_sevekari/signups/signup_slots_screen.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_mobile_app_notice.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_nav_card.dart';
+import 'package:gajanan_maharaj_sevekari/utils/anonymous_auth_service.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:gajanan_maharaj_sevekari/utils/unique_id_service.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/themed_icon.dart';
@@ -52,6 +53,7 @@ class SignupDetailScreen extends StatefulWidget {
 class _SignupDetailScreenState extends State<SignupDetailScreen> {
   late final SignupService _service;
   String? _deviceId;
+  String? _ownerUid;
   String _signupId = '';
   Stream<Signup?>? _signupStream;
 
@@ -63,6 +65,16 @@ class _SignupDetailScreenState extends State<SignupDetailScreen> {
     _deviceId = widget.deviceId;
     if (_deviceId == null) {
       _getDeviceId();
+    }
+    if (widget.firestore == null && widget.signupService == null) {
+      _loadOwnerUid();
+    }
+  }
+
+  Future<void> _loadOwnerUid() async {
+    final uid = await AnonymousAuthService.ensureSignedIn();
+    if (mounted && uid != null) {
+      setState(() => _ownerUid = uid);
     }
   }
 
@@ -116,6 +128,7 @@ class _SignupDetailScreenState extends State<SignupDetailScreen> {
           groupId: signup.groupId,
           requiresJoinCode: signup.requiresJoinCode,
           deviceId: _deviceId!,
+          ownerUid: _ownerUid,
           firestore: widget.firestore,
           signupService: _service,
         ),
