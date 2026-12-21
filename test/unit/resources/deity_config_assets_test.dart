@@ -29,6 +29,10 @@ const _avadhutaVideoId = 'TCJUBOdGQ6o';
 const _disaleFile =
     'resources/texts/datta_maharaj/bhajans/mala_he_dattaguru_disale.json';
 const _disaleVideoId = 'EHQ1bqT7tSs';
+const _saarFile =
+    'resources/texts/datta_maharaj/bhajans/shri_gurucharitra_saar.json';
+const _saarVideoId = 'Lnu1Hb2nW1E';
+const _saarCoupletCount = 50;
 const _palkhiFile =
     'resources/texts/datta_maharaj/bhajans/nighalo_ghevun_dattachi_palkhi.json';
 const _palkhiBlockCount = 10; // five stanzas and five Digambara refrains
@@ -281,6 +285,26 @@ void main() {
         english.map((line) => line.isEmpty),
         marathi.map((line) => line.isEmpty),
       );
+    });
+
+    test('lists Shri Gurucharitra Saar', () {
+      final datta = deityConfigs.firstWhere((c) => c['id'] == 'datta_maharaj');
+
+      expect(_listedTextFiles(datta), contains(_saarFile));
+    });
+
+    test('Shri Gurucharitra Saar has its video and every couplet', () {
+      final data = _readJson(_saarFile);
+      final marathi = (data['content_mr'] as String).split('\n');
+      final english = (data['content_en'] as String).split('\n');
+
+      expect(data['youtube_video_id'], _saarVideoId);
+      for (final lines in [marathi, english]) {
+        expect(
+          lines.where((line) => line.endsWith('?')),
+          hasLength(_saarCoupletCount),
+        );
+      }
     });
   });
 }
