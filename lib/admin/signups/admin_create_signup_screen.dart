@@ -71,7 +71,13 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
   final _titleMrController = TextEditingController();
   final _descEnController = TextEditingController();
   final _descMrController = TextEditingController();
+  final _zellePayeeController = TextEditingController();
+  final _zelleIdController = TextEditingController();
+  final _zelleUrlController = TextEditingController();
+  final _maxVastraPerMonthController = TextEditingController();
 
+  SignupType _signupType = SignupType.standard;
+  bool _askGotra = false;
   bool _requiresJoinCode = false;
   bool _isLoading = false;
   String? _slotsError;
@@ -101,6 +107,10 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
     _titleMrController.dispose();
     _descEnController.dispose();
     _descMrController.dispose();
+    _zellePayeeController.dispose();
+    _zelleIdController.dispose();
+    _zelleUrlController.dispose();
+    _maxVastraPerMonthController.dispose();
     for (final slot in _slots) {
       slot.dispose();
     }
@@ -208,6 +218,16 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
         );
       }
 
+      final isSponsorship = _signupType == SignupType.sponsorship;
+      final maxVastra = int.tryParse(_maxVastraPerMonthController.text.trim());
+      final zelleInfo = isSponsorship
+          ? SignupZelleInfo(
+              payeeName: _zellePayeeController.text.trim(),
+              id: _zelleIdController.text.trim(),
+              url: _zelleUrlController.text.trim(),
+            )
+          : null;
+
       final signup = Signup(
         id: signupId,
         titleEn: _titleEnController.text.trim(),
@@ -221,6 +241,12 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
         updatedAt: now,
         createdBy: widget.adminUser.email,
         headerImageUrl: headerImageUrl,
+        type: _signupType,
+        zelle: zelleInfo != null && zelleInfo.isConfigured ? zelleInfo : null,
+        askGotra: isSponsorship ? _askGotra : false,
+        limits: isSponsorship && maxVastra != null && maxVastra > 0
+            ? SignupLimits(maxPerMonth: {'vastra': maxVastra})
+            : null,
       );
 
       await _service.createSignupWithSlots(signup, slots);
@@ -419,6 +445,72 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
                         setState(() => _requiresJoinCode = value);
                       },
                     ),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      key: const Key('sponsorshipTypeSwitch'),
+                      contentPadding: EdgeInsets.zero,
+                      value: _signupType == SignupType.sponsorship,
+                      title: Text(localizations.sponsorshipTypeToggleLabel),
+                      onChanged: (value) {
+                        setState(() {
+                          _signupType = value
+                              ? SignupType.sponsorship
+                              : SignupType.standard;
+                          if (value) _askGotra = true;
+                        });
+                      },
+                    ),
+                    if (_signupType == SignupType.sponsorship) ...[
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _askGotra,
+                        title: Text(localizations.sponsorshipAskGotraLabel),
+                        onChanged: (v) => setState(() => _askGotra = v),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _zellePayeeController,
+                        decoration: InputDecoration(
+                          labelText: localizations.sponsorshipZellePayeeField,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _zelleIdController,
+                        decoration: InputDecoration(
+                          labelText: localizations.sponsorshipZelleIdField,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _zelleUrlController,
+                        decoration: InputDecoration(
+                          labelText: localizations.sponsorshipZelleUrlField,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _maxVastraPerMonthController,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText:
+                              localizations.sponsorshipMaxVastraPerMonthField,
+                          border: const OutlineInputBorder(),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return null;
+                          final n = int.tryParse(v.trim());
+                          if (n == null || n <= 0) {
+                            return localizations.sponsorshipPositiveNumberError;
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     Text(
                       localizations.signupSlotsHeading,

@@ -20,6 +20,9 @@ class SignupSlot {
   final int sortOrder;
   final DateTime createdAt;
 
+  /// Optional seva category for sponsorship sign-ups (`"vastra"` or `"haar"`).
+  final String? seva;
+
   const SignupSlot({
     this.id,
     required this.labelEn,
@@ -32,6 +35,7 @@ class SignupSlot {
     this.suggestedAmount,
     required this.sortOrder,
     required this.createdAt,
+    this.seva,
   });
 
   factory SignupSlot.fromMap(String id, Map<String, dynamic> data) {
@@ -59,6 +63,7 @@ class SignupSlot {
       createdAt: data['createdAt'] is Timestamp
           ? (data['createdAt'] as Timestamp).toDate()
           : DateTime.now(),
+      seva: data['seva'] is String ? data['seva'] as String : null,
     );
   }
 
@@ -77,6 +82,7 @@ class SignupSlot {
       'suggestedAmount': suggestedAmount,
       'sortOrder': sortOrder,
       'createdAt': Timestamp.fromDate(createdAt),
+      if (seva != null) 'seva': seva,
     };
   }
 
@@ -173,6 +179,7 @@ class SignupSlot {
     double? suggestedAmount,
     int? sortOrder,
     DateTime? createdAt,
+    String? seva,
   }) {
     return SignupSlot(
       id: id ?? this.id,
@@ -186,6 +193,7 @@ class SignupSlot {
       suggestedAmount: suggestedAmount ?? this.suggestedAmount,
       sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt ?? this.createdAt,
+      seva: seva ?? this.seva,
     );
   }
 
@@ -204,7 +212,8 @@ class SignupSlot {
           claimedCount == other.claimedCount &&
           suggestedAmount == other.suggestedAmount &&
           sortOrder == other.sortOrder &&
-          _sameInstant(createdAt, other.createdAt);
+          _sameInstant(createdAt, other.createdAt) &&
+          seva == other.seva;
 
   /// Compares the moment in time, not the UTC flag (a local and a UTC
   /// `DateTime` for the same moment are `!=` in Dart).
@@ -224,5 +233,6 @@ class SignupSlot {
     suggestedAmount,
     sortOrder,
     createdAt.millisecondsSinceEpoch,
+    seva,
   );
 }

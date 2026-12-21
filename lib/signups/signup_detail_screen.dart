@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/fitted_app_bar_title.dart';
 import 'package:gajanan_maharaj_sevekari/app_theme.dart';
@@ -8,6 +9,7 @@ import 'package:gajanan_maharaj_sevekari/providers/signup_service.dart';
 import 'package:gajanan_maharaj_sevekari/signups/my_signups_screen.dart';
 import 'package:gajanan_maharaj_sevekari/signups/signup_entries_screen.dart';
 import 'package:gajanan_maharaj_sevekari/signups/signup_slots_screen.dart';
+import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_mobile_app_notice.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_nav_card.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:gajanan_maharaj_sevekari/utils/unique_id_service.dart';
@@ -29,12 +31,18 @@ class SignupDetailScreen extends StatefulWidget {
   @visibleForTesting
   final SignupService? signupService;
 
+  /// Whether this is the web app (sponsorship sign-ups show mobile-app notice);
+  /// replaceable in tests.
+  @visibleForTesting
+  final bool isWeb;
+
   const SignupDetailScreen({
     super.key,
     this.signupId,
     this.deviceId,
     this.firestore,
     this.signupService,
+    this.isWeb = kIsWeb,
   });
 
   @override
@@ -252,23 +260,29 @@ class _SignupDetailScreenState extends State<SignupDetailScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
-              SignupNavCard(
-                icon: Icons.assignment_ind_outlined,
-                label: l10n.signupMySignupsHeading,
-                onTap: () => _openMySignups(signup),
-              ),
-              const SizedBox(height: 12),
-              SignupNavCard(
-                icon: Icons.event_seat_outlined,
-                label: l10n.signupSlotsHeading,
-                onTap: () => _openSlots(signup),
-              ),
-              const SizedBox(height: 12),
-              SignupNavCard(
-                icon: Icons.table_rows_outlined,
-                label: l10n.signupEntriesHeading,
-                onTap: _openEntries,
-              ),
+              if (widget.isWeb && signup.isSponsorship) ...[
+                const SignupMobileAppNotice(),
+              ] else ...[
+                SignupNavCard(
+                  icon: Icons.assignment_ind_outlined,
+                  label: l10n.signupMySignupsHeading,
+                  onTap: () => _openMySignups(signup),
+                ),
+                const SizedBox(height: 12),
+                SignupNavCard(
+                  icon: Icons.event_seat_outlined,
+                  label: l10n.signupSlotsHeading,
+                  onTap: () => _openSlots(signup),
+                ),
+                if (!signup.isSponsorship) ...[
+                  const SizedBox(height: 12),
+                  SignupNavCard(
+                    icon: Icons.table_rows_outlined,
+                    label: l10n.signupEntriesHeading,
+                    onTap: _openEntries,
+                  ),
+                ],
+              ],
             ],
           ),
         );

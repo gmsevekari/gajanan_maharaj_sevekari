@@ -100,6 +100,65 @@ class SignupService with _SignupServiceEntries {
   Reference _headerImageRef(String signupId) =>
       _storage.ref('signups/$signupId/header');
 
+  Reference _paymentQrImageRef(String signupId) =>
+      _storage.ref('signups/$signupId/payment_qr');
+
+  /// Uploads a sponsorship sign-up's payment QR image and returns its download
+  /// URL. Enforces [maxHeaderImageBytes].
+  Future<String> uploadPaymentQrImage({
+    required String signupId,
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    if (bytes.length > maxHeaderImageBytes) {
+      throw ArgumentError.value(
+        bytes.length,
+        'bytes.length',
+        'exceeds maxHeaderImageBytes ($maxHeaderImageBytes)',
+      );
+    }
+    final normalizedContentType =
+        contentType.toLowerCase().trim() == 'image/jpg'
+        ? 'image/jpeg'
+        : contentType.trim();
+    final ref = _paymentQrImageRef(signupId);
+    await ref.putData(
+      bytes,
+      SettableMetadata(contentType: normalizedContentType),
+    );
+    return ref.getDownloadURL();
+  }
+
+  /// Adds multiple slots in a batch (used by the Admin "Generate Sundays" tool)
+  /// and refreshes the parent signup's derived `[startDate, endDate]`.
+  Future<int> addSlotsBatch(String signupId, List<SignupSlot> newSlots) async {
+    if (newSlots.isEmpty) return 0;
+    final slotsRef = _slotsRef(signupId);
+    for (var i = 0; i < newSlots.length; i += _batchLimit) {
+      final chunk = newSlots.sublist(
+        i,
+        i + _batchLimit > newSlots.length ? newSlots.length : i + _batchLimit,
+      );
+      final batch = _db.batch();
+      for (final slot in chunk) {
+        batch.set(slotsRef.doc(), slot.toMap());
+      }
+      await batch.commit();
+    }
+    final allSlots = await fetchSlots(signupId);
+    final range = SignupSlot.deriveDateRange(allSlots);
+    await _signupsRef.doc(signupId).update({
+      'startDate': range.startDate != null
+          ? Timestamp.fromDate(range.startDate!)
+          : null,
+      'endDate': range.endDate != null
+          ? Timestamp.fromDate(range.endDate!)
+          : null,
+      'updatedAt': Timestamp.fromDate(_now()),
+    });
+    return newSlots.length;
+  }
+
   /// Uploads a signup's header/display image and returns its download URL.
   /// Throws [ArgumentError] without attempting an upload when [bytes]
   /// exceeds [maxHeaderImageBytes].

@@ -329,7 +329,27 @@ service cloud.firestore {
         // "this device really owns this entry" — only that the entry has
         // a deviceId at all. Admins can always remove any entry.
         allow delete: if isAdmin() || (resource.data.deviceId != null);
+
+        // Private contact & sponsorship details (phone, email, gotra,
+        // paymentMethod, note, emailStatus). Readable ONLY by the entry's
+        // owner (authenticated via anonymous Auth ownerUid) or an admin.
+        match /private/{docId} {
+          allow read: if isAdmin() || (
+            request.auth != null &&
+            get(/databases/$(database)/documents/signups/$(signupId)/entries/$(entryId)).data.ownerUid == request.auth.uid
+          );
+          allow write: if isAdmin();
+        }
       }
+    }
+
+    // Internal email outbox & recovery codes: server-only (Admin SDK).
+    match /signup_email_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /signup_recovery_codes/{codeId} {
+      allow read, write: if false;
     }
   }
 }

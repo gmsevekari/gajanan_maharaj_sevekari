@@ -399,4 +399,101 @@ mixin _SignupServiceEntries {
       _ => throw StateError('Unexpected claimSignupEntries response: $data'),
     };
   }
+
+  /// Books one or two slots atomically via the `bookSlots` Cloud Function,
+  /// storing contact/gotra/payment details in the private subdocument and
+  /// enforcing capacity, past-date, and monthly limits on the server.
+  Future<Map<String, dynamic>> bookSlots({
+    required String signupId,
+    required List<String> slotIds,
+    required String name,
+    required String phone,
+    required String email,
+    String? gotra,
+    SignupPaymentMethod? paymentMethod,
+    String? note,
+    String? joinCode,
+    String? deviceId,
+  }) async {
+    final response = await _functions.httpsCallable('bookSlots').call({
+      'signupId': signupId,
+      'slotIds': slotIds,
+      'name': name,
+      'phone': phone,
+      'email': email,
+      'gotra': ?gotra,
+      if (paymentMethod != null) 'paymentMethod': paymentMethod.name,
+      'note': ?note,
+      'joinCode': ?joinCode,
+      'deviceId': ?deviceId,
+    });
+    final data = response.data;
+    if (data is Map) {
+      return Map<String, dynamic>.from(data);
+    }
+    throw StateError('Unexpected bookSlots response: $data');
+  }
+
+  /// Cancels an entry via the `cancelEntry` Cloud Function (owner or admin),
+  /// freeing the slot and triggering a cancellation email + .ics if applicable.
+  Future<Map<String, dynamic>> cancelEntryViaFunction({
+    required String signupId,
+    required String entryId,
+    String? reason,
+  }) async {
+    final response = await _functions.httpsCallable('cancelEntry').call({
+      'signupId': signupId,
+      'entryId': entryId,
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
+    });
+    final data = response.data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw StateError('Unexpected cancelEntry response: $data');
+  }
+
+  /// Two-step emailed 6-digit recovery code via `recoverEntries`.
+  Future<Map<String, dynamic>> recoverEntries({
+    required String signupId,
+    required String email,
+    required String action,
+    String? code,
+  }) async {
+    final response = await _functions.httpsCallable('recoverEntries').call({
+      'signupId': signupId,
+      'email': email,
+      'action': action,
+      'code': ?code,
+    });
+    final data = response.data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw StateError('Unexpected recoverEntries response: $data');
+  }
+
+  /// Fetches private details (`entries/{entryId}/private/details`) for an
+  /// entry (readable only by the entry owner or an admin).
+  Future<SignupEntryPrivateDetails?> fetchPrivateDetails(
+    String signupId,
+    String entryId,
+  ) async {
+    final snap = await _entriesRef(
+      signupId,
+    ).doc(entryId).collection('private').doc('details').get();
+    if (!snap.exists || snap.data() == null) return null;
+    return SignupEntryPrivateDetails.fromMap(snap.data()!);
+  }
+
+  /// Streams entries owned by [ownerUid] (via anonymous Auth) on [signupId].
+  Stream<List<SignupEntry>> getEntriesByOwner(
+    String signupId,
+    String ownerUid,
+  ) {
+    return _entriesRef(signupId)
+        .where('ownerUid', isEqualTo: ownerUid)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((doc) => SignupEntry.fromMap(doc.id, doc.data()))
+              .toList(),
+        );
+  }
 }

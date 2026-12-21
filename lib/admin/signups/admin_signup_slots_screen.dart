@@ -4,6 +4,7 @@ import 'package:gajanan_maharaj_sevekari/admin/signups/admin_edit_slot_screen.da
 import 'package:gajanan_maharaj_sevekari/admin/signups/admin_entry_actions.dart';
 import 'package:gajanan_maharaj_sevekari/admin/signups/widgets/admin_slot_card.dart';
 import 'package:gajanan_maharaj_sevekari/admin/signups/widgets/admin_signup_tabbed_scaffold.dart';
+import 'package:gajanan_maharaj_sevekari/admin/signups/widgets/generate_sundays_dialog.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup_slot.dart';
@@ -112,6 +113,28 @@ class _AdminSignupSlotsScreenState extends State<AdminSignupSlotsScreen>
     _snack(l10n.signupSlotAddSuccess);
   }
 
+  Future<void> _generateSundays(List<SignupSlot> existingSlots) async {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final timezone = defaultTimezoneFor(context, widget.signup.groupId);
+    final generated = await showEnglishDialog<List<SignupSlot>>(
+      context: context,
+      builder: (_) => GenerateSundaysDialog(
+        existingSlots: existingSlots,
+        timezone: timezone,
+      ),
+    );
+    if (generated == null || generated.isEmpty || !mounted) return;
+    try {
+      final count = await _service.addSlotsBatch(widget.signupId, generated);
+      if (mounted) {
+        _snack(l10n.sponsorshipGenerateSuccess('$count'));
+      }
+    } on Exception catch (e) {
+      debugPrint('AdminSignupSlotsScreen generateSundays failed: $e');
+      if (mounted) _snack(l10n.sponsorshipGenerateError);
+    }
+  }
+
   /// Deletes [slot] after confirming - or explains why it can't be: people
   /// have signed up for it, and deleting it would orphan their entries.
   Future<void> _deleteSlot(SignupSlot slot) async {
@@ -215,6 +238,28 @@ class _AdminSignupSlotsScreenState extends State<AdminSignupSlotsScreen>
           // slot's place in the order comes from the slots on screen.
           floatingActionButton: loading || snapshot.hasError
               ? null
+              : widget.signup.isSponsorship
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    FloatingActionButton.extended(
+                      heroTag: 'generateSundaysFab',
+                      key: const Key('generateSundaysButton'),
+                      icon: const Icon(Icons.calendar_month),
+                      label: Text(l10n.sponsorshipGenerateSundaysButton),
+                      onPressed: () => _generateSundays(slots),
+                    ),
+                    const SizedBox(height: 12),
+                    FloatingActionButton.extended(
+                      heroTag: 'addSlotFab',
+                      key: const Key('addSlotButton'),
+                      icon: const Icon(Icons.add),
+                      label: Text(l10n.signupAddSlotButton),
+                      onPressed: () => _addSlot(slots),
+                    ),
+                  ],
+                )
               : FloatingActionButton.extended(
                   key: const Key('addSlotButton'),
                   icon: const Icon(Icons.add),

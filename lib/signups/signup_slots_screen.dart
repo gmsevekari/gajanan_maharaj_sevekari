@@ -13,6 +13,9 @@ import 'package:gajanan_maharaj_sevekari/providers/signup_service.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/claim_slot_dialog.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_mobile_app_notice.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_slot_tile.dart';
+import 'package:gajanan_maharaj_sevekari/signups/widgets/sponsorship_booking_dialog.dart';
+import 'package:gajanan_maharaj_sevekari/signups/widgets/sponsorship_payment_sheet.dart';
+import 'package:gajanan_maharaj_sevekari/signups/widgets/sponsorship_sunday_list.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/themed_icon.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/english_only.dart';
@@ -123,6 +126,45 @@ class _SignupSlotsScreenState extends State<SignupSlotsScreen>
     }
   }
 
+  Future<void> _bookSponsorshipSlots(
+    List<SignupSlot> selectedSlots,
+    AppLocalizations l10n,
+  ) async {
+    final result = await showEnglishDialog<SponsorshipBookingResult>(
+      context: context,
+      builder: (_) => SponsorshipBookingDialog(
+        signupId: widget.signupId,
+        signup: widget.signup,
+        slots: selectedSlots,
+        deviceId: widget.deviceId,
+        signupService: _service,
+        defaultCountryCode: defaultCountryCodeFor(
+          context,
+          widget.signup.groupId,
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    unawaited(_syncReminders());
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SponsorshipPaymentScreen(
+          signup: widget.signup,
+          slots: selectedSlots,
+          sponsorName: result.name,
+          gotra: result.gotra,
+          email: result.email,
+          paymentMethod: result.paymentMethod,
+          isPostBooking: true,
+        ),
+      ),
+    );
+    if (mounted) {
+      unawaited(widget.reminderHint.showIfNeeded(context, l10n));
+    }
+  }
+
   /// Subscribes this device to reminders for the slot it just signed up for.
   /// Best effort: the sign-up already worked, and the next app start tries
   /// again.
@@ -192,7 +234,16 @@ class _SignupSlotsScreenState extends State<SignupSlotsScreen>
             physics: const NeverScrollableScrollPhysics(),
             controller: _tabController,
             children: [
-              _buildSlotList(upcoming, l10n, canClaim: isSignupOpen),
+              widget.signup.isSponsorship && !widget.isWeb && upcoming.isNotEmpty
+                  ? SponsorshipSundayList(
+                      signup: widget.signup,
+                      upcomingSlots: upcoming,
+                      allSlots: slots,
+                      canClaim: isSignupOpen,
+                      onBookSlots: (chosen) =>
+                          _bookSponsorshipSlots(chosen, l10n),
+                    )
+                  : _buildSlotList(upcoming, l10n, canClaim: isSignupOpen),
               _buildSlotList(past, l10n, canClaim: false),
             ],
           );

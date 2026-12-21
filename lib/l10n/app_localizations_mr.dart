@@ -2818,4 +2818,179 @@ class AppLocalizationsMr extends AppLocalizations {
   @override
   String get useMobileAppForSignups =>
       'साइन अप करण्यासाठी कृपया मोबाईल ॲप वापरा';
+
+  @override
+  String get sponsorshipSuggestedDonationsHeading => 'सुचवलेली देणगी';
+
+  @override
+  String get sponsorshipVastraLabel => 'महाराज व विठ्ठल रखुमाई वस्त्र सेट';
+
+  @override
+  String get sponsorshipHaarLabel => 'महाराज व विठ्ठल रखुमाई हार';
+
+  @override
+  String get sponsorshipVastraShort => 'वस्त्र सेट';
+
+  @override
+  String get sponsorshipHaarShort => 'हार';
+
+  @override
+  String get sponsorshipSlotTaken => 'बुक झालेले';
+
+  @override
+  String get sponsorshipQuotaFullShort => 'मासिक कोटा पूर्ण';
+
+  @override
+  String sponsorshipMonthQuotaFullBanner(
+    String month,
+    String count,
+    String max,
+  ) {
+    return '$month वस्त्र कोटा पूर्ण झाला आहे ($count/$max) — हार स्लॉट अजूनही उपलब्ध आहेत';
+  }
+
+  @override
+  String sponsorshipTotalAmountLabel(String amount) {
+    return 'एकूण: \$$amount';
+  }
+
+  @override
+  String get sponsorshipContinueButton => 'पुढे जा';
+
+  @override
+  String get sponsorshipGotraLabel => 'गोत्र';
+
+  @override
+  String get sponsorshipGotraRequired => 'गोत्र आवश्यक आहे';
+
+  @override
+  String get sponsorshipPaymentMethodHeading => 'पेमेंट पद्धत';
+
+  @override
+  String get sponsorshipPaymentZelle => 'Zelle ने पेमेंट करेन';
+
+  @override
+  String get sponsorshipPaymentCash => 'रोख (Cash) ने पेमेंट करेन';
+
+  @override
+  String get sponsorshipPaymentAlreadyPaid => 'आधीच पेमेंट केले आहे';
+
+  @override
+  String get sponsorshipPaymentMethodRequired => 'कृपया पेमेंट पद्धत निवडा';
+
+  @override
+  String get sponsorshipSlotPastError => 'हा रविवार निघून गेला आहे.';
+
+  @override
+  String get sponsorshipMonthLimitError =>
+      'या महिन्याचा वस्त्र कोटा पूर्ण झाला आहे.';
+
+  @override
+  String get sponsorshipClosedError => 'हे साइन अप सध्या बंद आहे.';
+
+  @override
+  String get sponsorshipConfirmationTitle => 'प्रायोजकत्व निश्चित झाले!';
+
+  @override
+  String get sponsorshipPaymentDetailsTitle => 'पेमेंट तपशील';
+
+  @override
+  String sponsorshipEmailWillBeSent(String email) {
+    return '$email वर कन्फर्मेशन ईमेल पाठवला जाईल.';
+  }
+
+  @override
+  String get sponsorshipSelectedSevaLabel => 'निवडलेली सेवा';
+
+  @override
+  String get sponsorshipZelleInstructionsHeading => 'Zelle पेमेंट माहिती';
+
+  @override
+  String sponsorshipZellePayeeLabel(String payee) {
+    return 'प्राप्तकर्ता: $payee';
+  }
+
+  @override
+  String sponsorshipZelleIdLabel(String zelleId) {
+    return 'Zelle ID: $zelleId';
+  }
+
+  @override
+  String get sponsorshipCopyZelleId => 'Zelle ID कॉपी करा';
+
+  @override
+  String get sponsorshipZelleIdCopied => 'Zelle ID कॉपी केला आहे';
+
+  @override
+  String get sponsorshipSuggestedMemoLabel => 'सुचवलेला मेमो';
+
+  @override
+  String get sponsorshipCopyMemo => 'मेमो कॉपी करा';
+
+  @override
+  String get sponsorshipMemoCopied => 'मेमो कॉपी केला आहे';
+
+  @override
+  String get sponsorshipOpenZelle => 'Zelle पेमेंट लिंक उघडा';
+
+  @override
+  String get sponsorshipDoneButton => 'पूर्ण झाले';
+
+  @override
+  String get sponsorshipTypeToggleLabel => 'प्रायोजकत्व साइन अप (वस्त्र / हार)';
+
+  @override
+  String get sponsorshipAskGotraLabel => 'बुकिंगसाठी गोत्र आवश्यक ठेवा';
+
+  @override
+  String get sponsorshipZellePayeeField => 'Zelle प्राप्तकर्त्याचे नाव';
+
+  @override
+  String get sponsorshipZelleIdField => 'Zelle ID (ईमेल / फोन)';
+
+  @override
+  String get sponsorshipZelleUrlField => 'Zelle पेमेंट लिंक';
+
+  @override
+  String get sponsorshipMaxVastraPerMonthField =>
+      'महिन्याला कमाल वस्त्र बुकिंग (ऐच्छिक)';
+
+  @override
+  String get sponsorshipPositiveNumberError => 'धन पूर्ण संख्या टाका';
+
+  @override
+  String get sponsorshipGenerateSundaysButton => 'रविवार तयार करा';
+
+  @override
+  String get sponsorshipGenerateSundaysTitle =>
+      'साप्ताहिक रविवार स्लॉट्स तयार करा';
+
+  @override
+  String get sponsorshipFromMonthLabel => 'पासून';
+
+  @override
+  String get sponsorshipToMonthLabel => 'पर्यंत';
+
+  @override
+  String get sponsorshipYearLabel => 'वर्ष';
+
+  @override
+  String get sponsorshipSkipDatesHint => 'वगळायच्या उत्सव रविवारवर टॅप करा:';
+
+  @override
+  String sponsorshipGeneratePreviewCount(String count) {
+    return '$count नवीन स्लॉट्स तयार होतील';
+  }
+
+  @override
+  String get sponsorshipGenerateButton => 'तयार करा';
+
+  @override
+  String sponsorshipGenerateSuccess(String count) {
+    return '$count रविवार स्लॉट्स जोडले';
+  }
+
+  @override
+  String get sponsorshipGenerateError =>
+      'रविवार स्लॉट्स तयार करण्यात अयशस्वी. कृपया पुन्हा प्रयत्न करा.';
 }

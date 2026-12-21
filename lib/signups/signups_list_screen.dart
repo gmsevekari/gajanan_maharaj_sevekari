@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/fitted_app_bar_title.dart';
 import 'package:gajanan_maharaj_sevekari/app_theme.dart';
@@ -24,12 +25,18 @@ class SignupsListScreen extends StatefulWidget {
   @visibleForTesting
   final SignupService? signupService;
 
+  /// Whether this is the web app (sponsorship sign-ups are mobile-only);
+  /// replaceable in tests.
+  @visibleForTesting
+  final bool isWeb;
+
   const SignupsListScreen({
     super.key,
     this.groupId,
     this.groupName,
     this.firestore,
     this.signupService,
+    this.isWeb = kIsWeb,
   });
 
   @override
@@ -146,7 +153,10 @@ class _SignupsListScreenState extends State<SignupsListScreen>
           return const Center(child: CircularProgressIndicator());
         }
 
-        final signups = snapshot.data ?? const [];
+        final rawSignups = snapshot.data ?? const [];
+        final signups = widget.isWeb
+            ? rawSignups.where((s) => !s.isSponsorship).toList()
+            : rawSignups;
         if (signups.isEmpty) {
           return Center(
             child: Text(

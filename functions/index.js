@@ -14,6 +14,7 @@ const namjap = require("./namjap");
 const vaari = require("./vaari");
 const signups = require("./signups");
 const signupReminders = require("./signupReminders");
+const sponsorship = require("./sponsorship");
 
 // Parayan Management
 exports.updateParayanStatuses = parayan.updateParayanStatuses;
@@ -30,6 +31,11 @@ exports.updateVaariStatuses = vaari.updateVaariStatuses;
 // Sign-Up Management
 exports.claimSignupEntries = signups.claimSignupEntries;
 exports.updateSignupStatuses = signups.updateSignupStatuses;
+exports.bookSlots = sponsorship.bookSlots;
+exports.cancelEntry = sponsorship.cancelEntry;
+exports.updateMyEntry = sponsorship.updateMyEntry;
+exports.recoverEntries = sponsorship.recoverEntries;
+exports.onSignupEmailEvent = sponsorship.onSignupEmailEvent;
 
 // Notifications & Reminders
 exports.sendTempleNotification = notifications.sendTempleNotification;

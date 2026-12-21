@@ -23,6 +23,7 @@ import 'package:gajanan_maharaj_sevekari/settings/font_provider.dart';
 import 'package:gajanan_maharaj_sevekari/settings/locale_provider.dart';
 import 'package:gajanan_maharaj_sevekari/settings/theme_provider.dart';
 import 'package:gajanan_maharaj_sevekari/providers/event_provider.dart';
+import 'package:gajanan_maharaj_sevekari/utils/anonymous_auth_service.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:gajanan_maharaj_sevekari/utils/navigator_service.dart';
 import 'package:gajanan_maharaj_sevekari/utils/deeplink_manager.dart';
@@ -42,6 +43,10 @@ void main() async {
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Silent anonymous sign-in so devotees get a verifiable ownerUid for sign-ups
+  // without creating an account; admin screens ignore anonymous users.
+  unawaited(AnonymousAuthService.ensureSignedIn());
 
   if (!kIsWeb) {
     try {

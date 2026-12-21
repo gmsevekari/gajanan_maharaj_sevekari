@@ -78,7 +78,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,7 +87,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -5363,6 +5366,316 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please use the mobile app to sign up'**
   String get useMobileAppForSignups;
+
+  /// No description provided for @sponsorshipSuggestedDonationsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested Donations'**
+  String get sponsorshipSuggestedDonationsHeading;
+
+  /// No description provided for @sponsorshipVastraLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Maharaj & Vitthal Rakhumai Vastra Set'**
+  String get sponsorshipVastraLabel;
+
+  /// No description provided for @sponsorshipHaarLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Maharaj & Vitthal Rakhumai Haar'**
+  String get sponsorshipHaarLabel;
+
+  /// No description provided for @sponsorshipVastraShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Vastra Set'**
+  String get sponsorshipVastraShort;
+
+  /// No description provided for @sponsorshipHaarShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Haar'**
+  String get sponsorshipHaarShort;
+
+  /// No description provided for @sponsorshipSlotTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked'**
+  String get sponsorshipSlotTaken;
+
+  /// No description provided for @sponsorshipQuotaFullShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Quota Full'**
+  String get sponsorshipQuotaFullShort;
+
+  /// No description provided for @sponsorshipMonthQuotaFullBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{month} Vastra quota filled ({count}/{max}) — Haar slots still available'**
+  String sponsorshipMonthQuotaFullBanner(
+    String month,
+    String count,
+    String max,
+  );
+
+  /// No description provided for @sponsorshipTotalAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total: \${amount}'**
+  String sponsorshipTotalAmountLabel(String amount);
+
+  /// No description provided for @sponsorshipContinueButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get sponsorshipContinueButton;
+
+  /// No description provided for @sponsorshipGotraLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Gotra'**
+  String get sponsorshipGotraLabel;
+
+  /// No description provided for @sponsorshipGotraRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Gotra is required'**
+  String get sponsorshipGotraRequired;
+
+  /// No description provided for @sponsorshipPaymentMethodHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Method'**
+  String get sponsorshipPaymentMethodHeading;
+
+  /// No description provided for @sponsorshipPaymentZelle.
+  ///
+  /// In en, this message translates to:
+  /// **'Will pay by Zelle'**
+  String get sponsorshipPaymentZelle;
+
+  /// No description provided for @sponsorshipPaymentCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Will pay by cash'**
+  String get sponsorshipPaymentCash;
+
+  /// No description provided for @sponsorshipPaymentAlreadyPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Already paid'**
+  String get sponsorshipPaymentAlreadyPaid;
+
+  /// No description provided for @sponsorshipPaymentMethodRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a payment method'**
+  String get sponsorshipPaymentMethodRequired;
+
+  /// No description provided for @sponsorshipSlotPastError.
+  ///
+  /// In en, this message translates to:
+  /// **'This Sunday has already passed.'**
+  String get sponsorshipSlotPastError;
+
+  /// No description provided for @sponsorshipMonthLimitError.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Vastra quota has been reached for this month.'**
+  String get sponsorshipMonthLimitError;
+
+  /// No description provided for @sponsorshipClosedError.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-up is currently closed.'**
+  String get sponsorshipClosedError;
+
+  /// No description provided for @sponsorshipConfirmationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sponsorship Confirmed!'**
+  String get sponsorshipConfirmationTitle;
+
+  /// No description provided for @sponsorshipPaymentDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Details'**
+  String get sponsorshipPaymentDetailsTitle;
+
+  /// No description provided for @sponsorshipEmailWillBeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'A confirmation email will be sent to {email}.'**
+  String sponsorshipEmailWillBeSent(String email);
+
+  /// No description provided for @sponsorshipSelectedSevaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected Seva'**
+  String get sponsorshipSelectedSevaLabel;
+
+  /// No description provided for @sponsorshipZelleInstructionsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Zelle Payment Information'**
+  String get sponsorshipZelleInstructionsHeading;
+
+  /// No description provided for @sponsorshipZellePayeeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payee: {payee}'**
+  String sponsorshipZellePayeeLabel(String payee);
+
+  /// No description provided for @sponsorshipZelleIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Zelle ID: {zelleId}'**
+  String sponsorshipZelleIdLabel(String zelleId);
+
+  /// No description provided for @sponsorshipCopyZelleId.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Zelle ID'**
+  String get sponsorshipCopyZelleId;
+
+  /// No description provided for @sponsorshipZelleIdCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Zelle ID copied to clipboard'**
+  String get sponsorshipZelleIdCopied;
+
+  /// No description provided for @sponsorshipSuggestedMemoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested Memo'**
+  String get sponsorshipSuggestedMemoLabel;
+
+  /// No description provided for @sponsorshipCopyMemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Memo'**
+  String get sponsorshipCopyMemo;
+
+  /// No description provided for @sponsorshipMemoCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Memo copied to clipboard'**
+  String get sponsorshipMemoCopied;
+
+  /// No description provided for @sponsorshipOpenZelle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Zelle Payment Link'**
+  String get sponsorshipOpenZelle;
+
+  /// No description provided for @sponsorshipDoneButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sponsorshipDoneButton;
+
+  /// No description provided for @sponsorshipTypeToggleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sponsorship Sign-Up (Vastra / Haar)'**
+  String get sponsorshipTypeToggleLabel;
+
+  /// No description provided for @sponsorshipAskGotraLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Require Gotra on Booking'**
+  String get sponsorshipAskGotraLabel;
+
+  /// No description provided for @sponsorshipZellePayeeField.
+  ///
+  /// In en, this message translates to:
+  /// **'Zelle Payee Name'**
+  String get sponsorshipZellePayeeField;
+
+  /// No description provided for @sponsorshipZelleIdField.
+  ///
+  /// In en, this message translates to:
+  /// **'Zelle ID (Email / Phone)'**
+  String get sponsorshipZelleIdField;
+
+  /// No description provided for @sponsorshipZelleUrlField.
+  ///
+  /// In en, this message translates to:
+  /// **'Zelle Payment Link'**
+  String get sponsorshipZelleUrlField;
+
+  /// No description provided for @sponsorshipMaxVastraPerMonthField.
+  ///
+  /// In en, this message translates to:
+  /// **'Max Vastra Bookings per Month (Optional)'**
+  String get sponsorshipMaxVastraPerMonthField;
+
+  /// No description provided for @sponsorshipPositiveNumberError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive whole number'**
+  String get sponsorshipPositiveNumberError;
+
+  /// No description provided for @sponsorshipGenerateSundaysButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate Sundays'**
+  String get sponsorshipGenerateSundaysButton;
+
+  /// No description provided for @sponsorshipGenerateSundaysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate Weekly Sunday Slots'**
+  String get sponsorshipGenerateSundaysTitle;
+
+  /// No description provided for @sponsorshipFromMonthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get sponsorshipFromMonthLabel;
+
+  /// No description provided for @sponsorshipToMonthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get sponsorshipToMonthLabel;
+
+  /// No description provided for @sponsorshipYearLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get sponsorshipYearLabel;
+
+  /// No description provided for @sponsorshipSkipDatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap any festival Sunday to skip:'**
+  String get sponsorshipSkipDatesHint;
+
+  /// No description provided for @sponsorshipGeneratePreviewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} new slot(s) will be created'**
+  String sponsorshipGeneratePreviewCount(String count);
+
+  /// No description provided for @sponsorshipGenerateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate'**
+  String get sponsorshipGenerateButton;
+
+  /// No description provided for @sponsorshipGenerateSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} Sunday slot(s)'**
+  String sponsorshipGenerateSuccess(String count);
+
+  /// No description provided for @sponsorshipGenerateError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to generate Sunday slots. Please try again.'**
+  String get sponsorshipGenerateError;
 }
 
 class _AppLocalizationsDelegate

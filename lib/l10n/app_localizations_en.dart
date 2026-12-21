@@ -2809,6 +2809,182 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get useMobileAppForSignups => 'Please use the mobile app to sign up';
+
+  @override
+  String get sponsorshipSuggestedDonationsHeading => 'Suggested Donations';
+
+  @override
+  String get sponsorshipVastraLabel => 'Maharaj & Vitthal Rakhumai Vastra Set';
+
+  @override
+  String get sponsorshipHaarLabel => 'Maharaj & Vitthal Rakhumai Haar';
+
+  @override
+  String get sponsorshipVastraShort => 'Vastra Set';
+
+  @override
+  String get sponsorshipHaarShort => 'Haar';
+
+  @override
+  String get sponsorshipSlotTaken => 'Booked';
+
+  @override
+  String get sponsorshipQuotaFullShort => 'Monthly Quota Full';
+
+  @override
+  String sponsorshipMonthQuotaFullBanner(
+    String month,
+    String count,
+    String max,
+  ) {
+    return '$month Vastra quota filled ($count/$max) — Haar slots still available';
+  }
+
+  @override
+  String sponsorshipTotalAmountLabel(String amount) {
+    return 'Total: \$$amount';
+  }
+
+  @override
+  String get sponsorshipContinueButton => 'Continue';
+
+  @override
+  String get sponsorshipGotraLabel => 'Gotra';
+
+  @override
+  String get sponsorshipGotraRequired => 'Gotra is required';
+
+  @override
+  String get sponsorshipPaymentMethodHeading => 'Payment Method';
+
+  @override
+  String get sponsorshipPaymentZelle => 'Will pay by Zelle';
+
+  @override
+  String get sponsorshipPaymentCash => 'Will pay by cash';
+
+  @override
+  String get sponsorshipPaymentAlreadyPaid => 'Already paid';
+
+  @override
+  String get sponsorshipPaymentMethodRequired =>
+      'Please select a payment method';
+
+  @override
+  String get sponsorshipSlotPastError => 'This Sunday has already passed.';
+
+  @override
+  String get sponsorshipMonthLimitError =>
+      'Monthly Vastra quota has been reached for this month.';
+
+  @override
+  String get sponsorshipClosedError => 'This sign-up is currently closed.';
+
+  @override
+  String get sponsorshipConfirmationTitle => 'Sponsorship Confirmed!';
+
+  @override
+  String get sponsorshipPaymentDetailsTitle => 'Payment Details';
+
+  @override
+  String sponsorshipEmailWillBeSent(String email) {
+    return 'A confirmation email will be sent to $email.';
+  }
+
+  @override
+  String get sponsorshipSelectedSevaLabel => 'Selected Seva';
+
+  @override
+  String get sponsorshipZelleInstructionsHeading => 'Zelle Payment Information';
+
+  @override
+  String sponsorshipZellePayeeLabel(String payee) {
+    return 'Payee: $payee';
+  }
+
+  @override
+  String sponsorshipZelleIdLabel(String zelleId) {
+    return 'Zelle ID: $zelleId';
+  }
+
+  @override
+  String get sponsorshipCopyZelleId => 'Copy Zelle ID';
+
+  @override
+  String get sponsorshipZelleIdCopied => 'Zelle ID copied to clipboard';
+
+  @override
+  String get sponsorshipSuggestedMemoLabel => 'Suggested Memo';
+
+  @override
+  String get sponsorshipCopyMemo => 'Copy Memo';
+
+  @override
+  String get sponsorshipMemoCopied => 'Memo copied to clipboard';
+
+  @override
+  String get sponsorshipOpenZelle => 'Open Zelle Payment Link';
+
+  @override
+  String get sponsorshipDoneButton => 'Done';
+
+  @override
+  String get sponsorshipTypeToggleLabel =>
+      'Sponsorship Sign-Up (Vastra / Haar)';
+
+  @override
+  String get sponsorshipAskGotraLabel => 'Require Gotra on Booking';
+
+  @override
+  String get sponsorshipZellePayeeField => 'Zelle Payee Name';
+
+  @override
+  String get sponsorshipZelleIdField => 'Zelle ID (Email / Phone)';
+
+  @override
+  String get sponsorshipZelleUrlField => 'Zelle Payment Link';
+
+  @override
+  String get sponsorshipMaxVastraPerMonthField =>
+      'Max Vastra Bookings per Month (Optional)';
+
+  @override
+  String get sponsorshipPositiveNumberError => 'Enter a positive whole number';
+
+  @override
+  String get sponsorshipGenerateSundaysButton => 'Generate Sundays';
+
+  @override
+  String get sponsorshipGenerateSundaysTitle => 'Generate Weekly Sunday Slots';
+
+  @override
+  String get sponsorshipFromMonthLabel => 'From';
+
+  @override
+  String get sponsorshipToMonthLabel => 'To';
+
+  @override
+  String get sponsorshipYearLabel => 'Year';
+
+  @override
+  String get sponsorshipSkipDatesHint => 'Tap any festival Sunday to skip:';
+
+  @override
+  String sponsorshipGeneratePreviewCount(String count) {
+    return '$count new slot(s) will be created';
+  }
+
+  @override
+  String get sponsorshipGenerateButton => 'Generate';
+
+  @override
+  String sponsorshipGenerateSuccess(String count) {
+    return 'Added $count Sunday slot(s)';
+  }
+
+  @override
+  String get sponsorshipGenerateError =>
+      'Failed to generate Sunday slots. Please try again.';
 }
 
 /// The translations for English, as used in Mauritania (`en_MR`).
@@ -5627,4 +5803,179 @@ class AppLocalizationsEnMr extends AppLocalizationsEn {
   @override
   String get useMobileAppForSignups =>
       'Sign up करण्यासाठी कृपया mobile app वापरा';
+
+  @override
+  String get sponsorshipSuggestedDonationsHeading => 'Suggested Donations';
+
+  @override
+  String get sponsorshipVastraLabel => 'महाराज व विठ्ठल रखुमाई Vastra Set';
+
+  @override
+  String get sponsorshipHaarLabel => 'महाराज व विठ्ठल रखुमाई Haar';
+
+  @override
+  String get sponsorshipVastraShort => 'Vastra Set';
+
+  @override
+  String get sponsorshipHaarShort => 'Haar';
+
+  @override
+  String get sponsorshipSlotTaken => 'Booked';
+
+  @override
+  String get sponsorshipQuotaFullShort => 'Monthly Quota Full';
+
+  @override
+  String sponsorshipMonthQuotaFullBanner(
+    String month,
+    String count,
+    String max,
+  ) {
+    return '$month Vastra quota पूर्ण झाला आहे ($count/$max) — Haar slots अजूनही available आहेत';
+  }
+
+  @override
+  String sponsorshipTotalAmountLabel(String amount) {
+    return 'Total: \$$amount';
+  }
+
+  @override
+  String get sponsorshipContinueButton => 'Continue';
+
+  @override
+  String get sponsorshipGotraLabel => 'Gotra';
+
+  @override
+  String get sponsorshipGotraRequired => 'Gotra आवश्यक आहे';
+
+  @override
+  String get sponsorshipPaymentMethodHeading => 'Payment Method';
+
+  @override
+  String get sponsorshipPaymentZelle => 'Will pay by Zelle';
+
+  @override
+  String get sponsorshipPaymentCash => 'Will pay by cash';
+
+  @override
+  String get sponsorshipPaymentAlreadyPaid => 'Already paid';
+
+  @override
+  String get sponsorshipPaymentMethodRequired => 'कृपया payment method निवडा';
+
+  @override
+  String get sponsorshipSlotPastError => 'हा Sunday निघून गेला आहे.';
+
+  @override
+  String get sponsorshipMonthLimitError =>
+      'या महिन्याचा Vastra quota पूर्ण झाला आहे.';
+
+  @override
+  String get sponsorshipClosedError => 'हे sign-up सध्या closed आहे.';
+
+  @override
+  String get sponsorshipConfirmationTitle => 'Sponsorship Confirmed!';
+
+  @override
+  String get sponsorshipPaymentDetailsTitle => 'Payment Details';
+
+  @override
+  String sponsorshipEmailWillBeSent(String email) {
+    return '$email वर confirmation email पाठवला जाईल.';
+  }
+
+  @override
+  String get sponsorshipSelectedSevaLabel => 'Selected Seva';
+
+  @override
+  String get sponsorshipZelleInstructionsHeading => 'Zelle Payment Information';
+
+  @override
+  String sponsorshipZellePayeeLabel(String payee) {
+    return 'Payee: $payee';
+  }
+
+  @override
+  String sponsorshipZelleIdLabel(String zelleId) {
+    return 'Zelle ID: $zelleId';
+  }
+
+  @override
+  String get sponsorshipCopyZelleId => 'Copy Zelle ID';
+
+  @override
+  String get sponsorshipZelleIdCopied => 'Zelle ID copied to clipboard';
+
+  @override
+  String get sponsorshipSuggestedMemoLabel => 'Suggested Memo';
+
+  @override
+  String get sponsorshipCopyMemo => 'Copy Memo';
+
+  @override
+  String get sponsorshipMemoCopied => 'Memo copied to clipboard';
+
+  @override
+  String get sponsorshipOpenZelle => 'Open Zelle Payment Link';
+
+  @override
+  String get sponsorshipDoneButton => 'Done';
+
+  @override
+  String get sponsorshipTypeToggleLabel =>
+      'Sponsorship Sign-Up (Vastra / Haar)';
+
+  @override
+  String get sponsorshipAskGotraLabel => 'Require Gotra on Booking';
+
+  @override
+  String get sponsorshipZellePayeeField => 'Zelle Payee Name';
+
+  @override
+  String get sponsorshipZelleIdField => 'Zelle ID (Email / Phone)';
+
+  @override
+  String get sponsorshipZelleUrlField => 'Zelle Payment Link';
+
+  @override
+  String get sponsorshipMaxVastraPerMonthField =>
+      'Max Vastra Bookings per Month (Optional)';
+
+  @override
+  String get sponsorshipPositiveNumberError => 'Enter a positive whole number';
+
+  @override
+  String get sponsorshipGenerateSundaysButton => 'Generate Sundays';
+
+  @override
+  String get sponsorshipGenerateSundaysTitle => 'Generate Weekly Sunday Slots';
+
+  @override
+  String get sponsorshipFromMonthLabel => 'From';
+
+  @override
+  String get sponsorshipToMonthLabel => 'To';
+
+  @override
+  String get sponsorshipYearLabel => 'Year';
+
+  @override
+  String get sponsorshipSkipDatesHint => 'Tap any festival Sunday to skip:';
+
+  @override
+  String sponsorshipGeneratePreviewCount(String count) {
+    return '$count new slot(s) will be created';
+  }
+
+  @override
+  String get sponsorshipGenerateButton => 'Generate';
+
+  @override
+  String sponsorshipGenerateSuccess(String count) {
+    return 'Added $count Sunday slot(s)';
+  }
+
+  @override
+  String get sponsorshipGenerateError =>
+      'Failed to generate Sunday slots. Please try again.';
 }

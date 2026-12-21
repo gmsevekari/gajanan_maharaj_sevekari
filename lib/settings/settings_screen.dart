@@ -11,6 +11,7 @@ import 'package:gajanan_maharaj_sevekari/settings/manage_groups_screen.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:gajanan_maharaj_sevekari/utils/anonymous_auth_service.dart';
 import 'package:gajanan_maharaj_sevekari/app_theme.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/themed_icon.dart';
 
@@ -215,7 +216,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         onTap: () {
           final user = FirebaseAuth.instance.currentUser;
-          if (user != null) {
+          if (AnonymousAuthService.isSignedInAdmin(user)) {
             Navigator.pushNamed(context, Routes.adminDashboard);
           } else {
             Navigator.pushNamed(context, Routes.adminLogin);

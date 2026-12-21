@@ -16,6 +16,102 @@ enum SignupStatus {
   }
 }
 
+/// Kind of [Signup]: an ordinary slot sign-up or a weekly sponsorship sign-up.
+enum SignupType {
+  standard,
+  sponsorship;
+
+  static SignupType fromValue(String? value) {
+    return SignupType.values.firstWhere(
+      (t) => t.name == value,
+      orElse: () => SignupType.standard,
+    );
+  }
+}
+
+/// Zelle payment details stored on a sponsorship [Signup] (never hardcoded).
+class SignupZelleInfo {
+  final String payeeName;
+  final String id;
+  final String url;
+
+  const SignupZelleInfo({
+    this.payeeName = '',
+    this.id = '',
+    this.url = '',
+  });
+
+  bool get isConfigured => id.isNotEmpty || url.isNotEmpty;
+
+  factory SignupZelleInfo.fromMap(Map<String, dynamic> data) {
+    return SignupZelleInfo(
+      payeeName: data['payeeName'] is String ? data['payeeName'] as String : '',
+      id: data['id'] is String ? data['id'] as String : '',
+      url: data['url'] is String ? data['url'] as String : '',
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'payeeName': payeeName,
+    'id': id,
+    'url': url,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SignupZelleInfo &&
+          runtimeType == other.runtimeType &&
+          payeeName == other.payeeName &&
+          id == other.id &&
+          url == other.url;
+
+  @override
+  int get hashCode => Object.hash(payeeName, id, url);
+}
+
+/// Optional booking limits enforced server-side (e.g. max 2 Vastra bookings
+/// per calendar month across the temple).
+class SignupLimits {
+  /// Global monthly cap per seva key (e.g. `{'vastra': 2}`).
+  final Map<String, int> maxPerMonth;
+
+  const SignupLimits({this.maxPerMonth = const {}});
+
+  factory SignupLimits.fromMap(Map<String, dynamic> data) {
+    final raw = data['maxPerMonth'];
+    final parsed = <String, int>{};
+    if (raw is Map) {
+      raw.forEach((k, v) {
+        if (k is String && v is num && v.toInt() > 0) {
+          parsed[k] = v.toInt();
+        }
+      });
+    }
+    return SignupLimits(maxPerMonth: parsed);
+  }
+
+  Map<String, dynamic> toMap() => {'maxPerMonth': maxPerMonth};
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! SignupLimits ||
+        other.maxPerMonth.length != maxPerMonth.length) {
+      return false;
+    }
+    for (final entry in maxPerMonth.entries) {
+      if (other.maxPerMonth[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hashAllUnordered(
+    maxPerMonth.entries.map((e) => Object.hash(e.key, e.value)),
+  );
+}
+
 /// A sign-up signup: an admin-published set of claimable [SignupSlot]s
 /// (stored in its own `slots` subcollection) that devotees claim via
 /// entries in a flat `entries` subcollection.
@@ -40,6 +136,24 @@ class Signup {
   /// has been uploaded.
   final String? headerImageUrl;
 
+  /// Whether this is an ordinary sign-up or a weekly sponsorship sign-up.
+  final SignupType type;
+
+  /// Zelle instructions stored on the sign-up document (sponsorships only).
+  final SignupZelleInfo? zelle;
+
+  /// Download URL of an optional admin-uploaded payment QR image
+  /// (Firebase Storage, `signups/{id}/payment_qr`).
+  final String? paymentQrImageUrl;
+
+  /// When true, booking requires a Gotra field.
+  final bool askGotra;
+
+  /// Optional server-enforced booking limits (e.g. `maxPerMonth: {'vastra': 2}`).
+  final SignupLimits? limits;
+
+  bool get isSponsorship => type == SignupType.sponsorship;
+
   const Signup({
     this.id,
     required this.titleEn,
@@ -56,6 +170,11 @@ class Signup {
     required this.updatedAt,
     required this.createdBy,
     this.headerImageUrl,
+    this.type = SignupType.standard,
+    this.zelle,
+    this.paymentQrImageUrl,
+    this.askGotra = false,
+    this.limits,
   }) : assert(
          requiresJoinCode || joinCode == null,
          'joinCode must be null when requiresJoinCode is false',
@@ -96,6 +215,19 @@ class Signup {
       headerImageUrl: data['headerImageUrl'] is String
           ? data['headerImageUrl'] as String
           : null,
+      type: SignupType.fromValue(
+        data['type'] is String ? data['type'] as String : null,
+      ),
+      zelle: data['zelle'] is Map<String, dynamic>
+          ? SignupZelleInfo.fromMap(data['zelle'] as Map<String, dynamic>)
+          : null,
+      paymentQrImageUrl: data['paymentQrImageUrl'] is String
+          ? data['paymentQrImageUrl'] as String
+          : null,
+      askGotra: data['askGotra'] is bool ? data['askGotra'] as bool : false,
+      limits: data['limits'] is Map<String, dynamic>
+          ? SignupLimits.fromMap(data['limits'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -115,6 +247,11 @@ class Signup {
       'updatedAt': Timestamp.fromDate(updatedAt),
       'createdBy': createdBy,
       'headerImageUrl': headerImageUrl,
+      if (type != SignupType.standard) 'type': type.name,
+      if (zelle != null) 'zelle': zelle!.toMap(),
+      if (paymentQrImageUrl != null) 'paymentQrImageUrl': paymentQrImageUrl,
+      if (askGotra) 'askGotra': askGotra,
+      if (limits != null) 'limits': limits!.toMap(),
     };
   }
 
@@ -134,6 +271,11 @@ class Signup {
     DateTime? updatedAt,
     String? createdBy,
     String? headerImageUrl,
+    SignupType? type,
+    SignupZelleInfo? zelle,
+    String? paymentQrImageUrl,
+    bool? askGotra,
+    SignupLimits? limits,
   }) {
     final newRequiresJoinCode = requiresJoinCode ?? this.requiresJoinCode;
     return Signup(
@@ -152,6 +294,11 @@ class Signup {
       updatedAt: updatedAt ?? this.updatedAt,
       createdBy: createdBy ?? this.createdBy,
       headerImageUrl: headerImageUrl ?? this.headerImageUrl,
+      type: type ?? this.type,
+      zelle: zelle ?? this.zelle,
+      paymentQrImageUrl: paymentQrImageUrl ?? this.paymentQrImageUrl,
+      askGotra: askGotra ?? this.askGotra,
+      limits: limits ?? this.limits,
     );
   }
 
@@ -178,23 +325,34 @@ class Signup {
           createdAt == other.createdAt &&
           updatedAt == other.updatedAt &&
           createdBy == other.createdBy &&
-          headerImageUrl == other.headerImageUrl;
+          headerImageUrl == other.headerImageUrl &&
+          type == other.type &&
+          zelle == other.zelle &&
+          paymentQrImageUrl == other.paymentQrImageUrl &&
+          askGotra == other.askGotra &&
+          limits == other.limits;
 
   @override
-  int get hashCode =>
-      id.hashCode ^
-      titleEn.hashCode ^
-      titleMr.hashCode ^
-      descriptionEn.hashCode ^
-      descriptionMr.hashCode ^
-      groupId.hashCode ^
-      status.hashCode ^
-      requiresJoinCode.hashCode ^
-      joinCode.hashCode ^
-      startDate.hashCode ^
-      endDate.hashCode ^
-      createdAt.hashCode ^
-      updatedAt.hashCode ^
-      createdBy.hashCode ^
-      headerImageUrl.hashCode;
+  int get hashCode => Object.hash(
+    id,
+    titleEn,
+    titleMr,
+    descriptionEn,
+    descriptionMr,
+    groupId,
+    status,
+    requiresJoinCode,
+    joinCode,
+    startDate,
+    endDate,
+    createdAt,
+    updatedAt,
+    createdBy,
+    headerImageUrl,
+    type,
+    zelle,
+    paymentQrImageUrl,
+    askGotra,
+    limits,
+  );
 }

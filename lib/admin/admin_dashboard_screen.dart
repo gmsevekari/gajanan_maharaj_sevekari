@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/admin/admin_session_service.dart';
+import 'package:gajanan_maharaj_sevekari/utils/anonymous_auth_service.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/app_theme.dart';
 import 'package:gajanan_maharaj_sevekari/models/admin_user.dart';
@@ -29,10 +30,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final auth = widget.auth ?? FirebaseAuth.instance;
     final firestore = widget.firestore ?? FirebaseFirestore.instance;
     final user = auth.currentUser;
-    _adminStream = firestore
-        .collection('admin_allowlist')
-        .doc(user?.email)
-        .snapshots();
+    final email = AnonymousAuthService.isSignedInAdmin(user)
+        ? user?.email
+        : null;
+    _adminStream = email != null
+        ? firestore.collection('admin_allowlist').doc(email).snapshots()
+        : const Stream.empty();
   }
 
   Future<void> _logout() async {
@@ -40,6 +43,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     AdminSessionService.clearSession();
     await auth.signOut();
     await GoogleSignIn.instance.signOut();
+    // Resume an anonymous session so devotee sign-ups continue working.
+    await AnonymousAuthService.ensureSignedIn(auth: auth);
     if (!mounted) return;
     // Pop back to the settings screen where they came from
     Navigator.of(context).pop();
@@ -69,7 +74,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = widget.auth ?? FirebaseAuth.instance;
-    final User? user = auth.currentUser;
+    final rawUser = auth.currentUser;
+    final User? user = AnonymousAuthService.isSignedInAdmin(rawUser)
+        ? rawUser
+        : null;
     final theme = Theme.of(context);
 
     final localizations = AppLocalizations.of(context)!;

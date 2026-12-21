@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
+import 'package:gajanan_maharaj_sevekari/utils/anonymous_auth_service.dart';
 import 'package:gajanan_maharaj_sevekari/utils/navigator_service.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -19,7 +20,7 @@ class AdminSessionService {
 
   static void registerInteraction({FirebaseAuth? auth}) {
     final authInstance = auth ?? FirebaseAuth.instance;
-    if (authInstance.currentUser == null) return;
+    if (!AnonymousAuthService.isSignedInAdmin(authInstance.currentUser)) return;
 
     final now = DateTime.now();
     if (now.difference(_lastActivity) >= _timeout) {
@@ -57,12 +58,13 @@ class AdminSessionService {
     final authInstance = auth ?? FirebaseAuth.instance;
     final googleInstance = googleSignIn ?? GoogleSignIn.instance;
 
-    // Check if already logged out to prevent redundant popups
-    if (authInstance.currentUser == null) return;
+    // Check if already logged out (or anonymous) to prevent redundant popups
+    if (!AnonymousAuthService.isSignedInAdmin(authInstance.currentUser)) return;
 
     debugPrint('Executing admin force logout');
     await authInstance.signOut();
     await googleInstance.signOut();
+    await AnonymousAuthService.ensureSignedIn(auth: authInstance);
 
     // Use global keys for navigation and snackbar
     final context = NavigatorService.navigatorKey.currentContext;

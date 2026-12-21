@@ -1088,5 +1088,93 @@
   "signupRemindersNote": "A reminder 1 day and 1 hour before each sign-up slot you have signed up for",
   "signupRemindersPermissionHint": "Turn on notifications to get a reminder before your sign-up.",
   "signupRemindersAllow": "Allow",
-  "useMobileAppForSignups": "Please use the mobile app to sign up"
+  "useMobileAppForSignups": "Please use the mobile app to sign up",
+  "sponsorshipSuggestedDonationsHeading": "Suggested Donations",
+  "sponsorshipVastraLabel": "Maharaj & Vitthal Rakhumai Vastra Set",
+  "sponsorshipHaarLabel": "Maharaj & Vitthal Rakhumai Haar",
+  "sponsorshipVastraShort": "Vastra Set",
+  "sponsorshipHaarShort": "Haar",
+  "sponsorshipSlotTaken": "Booked",
+  "sponsorshipQuotaFullShort": "Monthly Quota Full",
+  "sponsorshipMonthQuotaFullBanner": "{month} Vastra quota filled ({count}/{max}) — Haar slots still available",
+  "@sponsorshipMonthQuotaFullBanner": {
+    "placeholders": {
+      "month": { "type": "String" },
+      "count": { "type": "String" },
+      "max": { "type": "String" }
+    }
+  },
+  "sponsorshipTotalAmountLabel": "Total: ${amount}",
+  "@sponsorshipTotalAmountLabel": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "sponsorshipContinueButton": "Continue",
+  "sponsorshipGotraLabel": "Gotra",
+  "sponsorshipGotraRequired": "Gotra is required",
+  "sponsorshipPaymentMethodHeading": "Payment Method",
+  "sponsorshipPaymentZelle": "Will pay by Zelle",
+  "sponsorshipPaymentCash": "Will pay by cash",
+  "sponsorshipPaymentAlreadyPaid": "Already paid",
+  "sponsorshipPaymentMethodRequired": "Please select a payment method",
+  "sponsorshipSlotPastError": "This Sunday has already passed.",
+  "sponsorshipMonthLimitError": "Monthly Vastra quota has been reached for this month.",
+  "sponsorshipClosedError": "This sign-up is currently closed.",
+  "sponsorshipConfirmationTitle": "Sponsorship Confirmed!",
+  "sponsorshipPaymentDetailsTitle": "Payment Details",
+  "sponsorshipEmailWillBeSent": "A confirmation email will be sent to {email}.",
+  "@sponsorshipEmailWillBeSent": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "sponsorshipSelectedSevaLabel": "Selected Seva",
+  "sponsorshipZelleInstructionsHeading": "Zelle Payment Information",
+  "sponsorshipZellePayeeLabel": "Payee: {payee}",
+  "@sponsorshipZellePayeeLabel": {
+    "placeholders": {
+      "payee": { "type": "String" }
+    }
+  },
+  "sponsorshipZelleIdLabel": "Zelle ID: {zelleId}",
+  "@sponsorshipZelleIdLabel": {
+    "placeholders": {
+      "zelleId": { "type": "String" }
+    }
+  },
+  "sponsorshipCopyZelleId": "Copy Zelle ID",
+  "sponsorshipZelleIdCopied": "Zelle ID copied to clipboard",
+  "sponsorshipSuggestedMemoLabel": "Suggested Memo",
+  "sponsorshipCopyMemo": "Copy Memo",
+  "sponsorshipMemoCopied": "Memo copied to clipboard",
+  "sponsorshipOpenZelle": "Open Zelle Payment Link",
+  "sponsorshipDoneButton": "Done",
+  "sponsorshipTypeToggleLabel": "Sponsorship Sign-Up (Vastra / Haar)",
+  "sponsorshipAskGotraLabel": "Require Gotra on Booking",
+  "sponsorshipZellePayeeField": "Zelle Payee Name",
+  "sponsorshipZelleIdField": "Zelle ID (Email / Phone)",
+  "sponsorshipZelleUrlField": "Zelle Payment Link",
+  "sponsorshipMaxVastraPerMonthField": "Max Vastra Bookings per Month (Optional)",
+  "sponsorshipPositiveNumberError": "Enter a positive whole number",
+  "sponsorshipGenerateSundaysButton": "Generate Sundays",
+  "sponsorshipGenerateSundaysTitle": "Generate Weekly Sunday Slots",
+  "sponsorshipFromMonthLabel": "From",
+  "sponsorshipToMonthLabel": "To",
+  "sponsorshipYearLabel": "Year",
+  "sponsorshipSkipDatesHint": "Tap any festival Sunday to skip:",
+  "sponsorshipGeneratePreviewCount": "{count} new slot(s) will be created",
+  "@sponsorshipGeneratePreviewCount": {
+    "placeholders": {
+      "count": { "type": "String" }
+    }
+  },
+  "sponsorshipGenerateButton": "Generate",
+  "sponsorshipGenerateSuccess": "Added {count} Sunday slot(s)",
+  "@sponsorshipGenerateSuccess": {
+    "placeholders": {
+      "count": { "type": "String" }
+    }
+  },
+  "sponsorshipGenerateError": "Failed to generate Sunday slots. Please try again."
 }
