@@ -15,6 +15,7 @@ import 'package:gajanan_maharaj_sevekari/utils/event_timezone.dart';
 import 'package:gajanan_maharaj_sevekari/utils/form_utils.dart';
 import 'package:gajanan_maharaj_sevekari/utils/join_code_generator.dart';
 import 'package:gajanan_maharaj_sevekari/utils/slot_schedule.dart';
+import 'package:gajanan_maharaj_sevekari/utils/sponsorship_slot_generator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/english_only.dart';
 
@@ -80,6 +81,7 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
   SignupType _signupType = SignupType.standard;
   bool _askGotra = false;
   bool _requiresJoinCode = false;
+  bool _useTemplateSundays = false;
   Map<String, String> _blockedSundays = const {};
   bool _isLoading = false;
   String? _slotsError;
@@ -214,6 +216,7 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
       _blockedSundays = Map<String, String>.from(
         GenerateSundaysDialog.festivalSundays2027,
       );
+      _useTemplateSundays = true;
       _slotsError = null;
     });
   }
@@ -246,9 +249,19 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
       // Built first: a slot that can't be built must fail before anything is
       // uploaded, not leave an orphaned image behind.
       final now = DateTime.now();
-      final slots = [
-        for (var i = 0; i < _slots.length; i++) _buildSlot(i, now),
-      ];
+      final slots = _slots.isNotEmpty
+          ? [for (var i = 0; i < _slots.length; i++) _buildSlot(i, now)]
+          : (isSponsorship && _useTemplateSundays)
+          ? SponsorshipSlotGenerator.generateSundays(
+              startYear: 2027,
+              startMonth: 1,
+              endYear: 2027,
+              endMonth: 2,
+              skipDates: _blockedSundays.keys.toSet(),
+              timezone: defaultTimezoneFor(context, groupId),
+              now: now,
+            )
+          : <SignupSlot>[];
 
       String? headerImageUrl;
       if (_headerImageBytes != null) {
@@ -260,7 +273,6 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
         );
       }
 
-      final isSponsorship = _signupType == SignupType.sponsorship;
       final maxVastra = int.tryParse(_maxVastraPerMonthController.text.trim());
       final zelleInfo = isSponsorship
           ? SignupZelleInfo(
