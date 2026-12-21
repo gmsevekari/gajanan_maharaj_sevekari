@@ -6,15 +6,41 @@ import 'package:gajanan_maharaj_sevekari/utils/event_timezone.dart';
 import 'package:gajanan_maharaj_sevekari/utils/sponsorship_slot_generator.dart';
 import 'package:intl/intl.dart';
 
+/// Result returned by [GenerateSundaysDialog]: the generated [slots] plus any
+/// festival-skipped Sundays (`YYYY-MM-DD` -> reason) to store on the sign-up.
+class GenerateSundaysResult {
+  final List<SignupSlot> slots;
+  final Map<String, String> blockedSundays;
+
+  const GenerateSundaysResult({
+    required this.slots,
+    required this.blockedSundays,
+  });
+}
+
 /// Admin dialog to generate weekly Sunday Vastra & Haar slots across a month
 /// range, with selectable skip dates (festivals) and a live preview.
 class GenerateSundaysDialog extends StatefulWidget {
+  static const Map<String, String> festivalSundays2027 = {
+    '2027-02-28': 'Gajanan Maharaj Prakat Din (Feb 27)',
+    '2027-04-11': 'Dashakpurti Mohotsav (Apr 10–11)',
+    '2027-05-09': 'Akshayy Trutiya Utsav',
+    '2027-07-11': 'Ashadhi Ekadashi (Jul 10)',
+    '2027-09-12': 'Rishi Panchami',
+    '2027-10-03': 'Rukmini Mata Seva (Sep 30 – Oct 8)',
+    '2027-10-24': 'Diwali Prabhat',
+    '2027-11-14': 'Tulsi Wiwah (Nov 13)',
+    '2027-12-12': 'Datta Jayanti',
+  };
+
   final List<SignupSlot> existingSlots;
+  final Map<String, String> existingBlockedSundays;
   final String timezone;
 
   const GenerateSundaysDialog({
     super.key,
     required this.existingSlots,
+    this.existingBlockedSundays = const {},
     this.timezone = EventTimezone.pacific,
   });
 
@@ -32,7 +58,16 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
   int _endMonth = 2;
   bool _includeVastra = true;
   bool _includeHaar = true;
-  final Set<String> _skipDates = {};
+  late final Map<String, String> _blockedSundays;
+
+  @override
+  void initState() {
+    super.initState();
+    _blockedSundays = {
+      ...GenerateSundaysDialog.festivalSundays2027,
+      ...widget.existingBlockedSundays,
+    };
+  }
 
   @override
   void dispose() {
@@ -77,7 +112,7 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
       vastraAmount: vastraAmt,
       haarAmount: haarAmt,
       timezone: widget.timezone,
-      skipDates: _skipDates,
+      skipDates: _blockedSundays.keys.toSet(),
       existingSlots: widget.existingSlots,
     );
   }
@@ -250,13 +285,19 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
                 children: [
                   for (final dateKey in sundays)
                     FilterChip(
-                      selected: _skipDates.contains(dateKey),
-                      label: Text(_formatDateLabel(dateKey)),
+                      selected: _blockedSundays.containsKey(dateKey),
+                      label: Text(
+                        _blockedSundays.containsKey(dateKey)
+                            ? '${_formatDateLabel(dateKey)} (${_blockedSundays[dateKey]})'
+                            : _formatDateLabel(dateKey),
+                      ),
                       onSelected: (skip) => setState(() {
                         if (skip) {
-                          _skipDates.add(dateKey);
+                          _blockedSundays[dateKey] =
+                              GenerateSundaysDialog.festivalSundays2027[dateKey] ??
+                              'Special Event';
                         } else {
-                          _skipDates.remove(dateKey);
+                          _blockedSundays.remove(dateKey);
                         }
                       }),
                     ),
@@ -282,7 +323,13 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
         ElevatedButton(
           onPressed: preview.isEmpty
               ? null
-              : () => Navigator.pop(context, preview),
+              : () => Navigator.pop(
+                  context,
+                  GenerateSundaysResult(
+                    slots: preview,
+                    blockedSundays: Map<String, String>.from(_blockedSundays),
+                  ),
+                ),
           child: Text(l10n.sponsorshipGenerateButton),
         ),
       ],

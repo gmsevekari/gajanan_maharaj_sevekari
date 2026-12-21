@@ -78,6 +78,20 @@ function normalizePhone(value) {
 }
 
 /**
+ * Resolves a slot's calendar date (`YYYY-MM-DD`) in its configured timezone.
+ * @param {Object} slot Slot data.
+ * @return {?string} Date key or null.
+ */
+function slotDateKey(slot) {
+  if (!slot || !slot.startAt || typeof slot.startAt.toDate !== "function") {
+    return null;
+  }
+  const zone = slot.timezone || "America/Los_Angeles";
+  return DateTime.fromJSDate(slot.startAt.toDate(), {zone})
+      .toFormat("yyyy-MM-dd");
+}
+
+/**
  * Resolves a slot's calendar month (`YYYY-MM`) in its configured timezone.
  * @param {Object} slot Slot data.
  * @return {?string} Month key or null.
@@ -270,8 +284,14 @@ async function bookSlotsHandler({
     }
 
     // Validate each requested slot
+    const blockedSundays = (signup.blockedSundays &&
+        typeof signup.blockedSundays === "object") ? signup.blockedSundays : {};
     for (const snap of slotSnaps) {
       const slot = snap.data() || {};
+      const dateKey = slotDateKey(slot);
+      if (dateKey && blockedSundays[dateKey]) {
+        return {status: "FESTIVAL_BLOCKED"};
+      }
       if (slot.endAt && typeof slot.endAt.toDate === "function" &&
           slot.endAt.toDate() < now) {
         return {status: "SLOT_PAST"};

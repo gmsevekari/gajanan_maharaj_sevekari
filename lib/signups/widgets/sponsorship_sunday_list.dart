@@ -286,6 +286,7 @@ class _SponsorshipSundayListState extends State<SponsorshipSundayList> {
     final dateLabel = DateFormat('EEE, MMM d, yyyy').format(
       DateTime(wall.year, wall.month, wall.day),
     );
+    final festivalReason = widget.signup.blockedSundays[dateKey];
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -298,22 +299,33 @@ class _SponsorshipSundayListState extends State<SponsorshipSundayList> {
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final slot in daySlots)
-                _buildSevaChip(
-                  dateKey,
-                  slot,
-                  vastraQuotaFull &&
-                      slot.seva == SponsorshipSlotGenerator.sevaVastra,
-                  l10n,
-                  theme,
-                ),
-            ],
-          ),
+          if (festivalReason != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Festival: $festivalReason',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.appColors.warning,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final slot in daySlots)
+                  _buildSevaChip(
+                    dateKey,
+                    slot,
+                    vastraQuotaFull &&
+                        slot.seva == SponsorshipSlotGenerator.sevaVastra,
+                    l10n,
+                    theme,
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

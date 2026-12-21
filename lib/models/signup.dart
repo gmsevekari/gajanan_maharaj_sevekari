@@ -152,6 +152,10 @@ class Signup {
   /// Optional server-enforced booking limits (e.g. `maxPerMonth: {'vastra': 2}`).
   final SignupLimits? limits;
 
+  /// Optional festival-blocked Sunday dates (`YYYY-MM-DD` -> festival reason),
+  /// enforced server-side in `bookSlots` and skipped by Generate Sundays.
+  final Map<String, String> blockedSundays;
+
   bool get isSponsorship => type == SignupType.sponsorship;
 
   const Signup({
@@ -175,6 +179,7 @@ class Signup {
     this.paymentQrImageUrl,
     this.askGotra = false,
     this.limits,
+    this.blockedSundays = const {},
   }) : assert(
          requiresJoinCode || joinCode == null,
          'joinCode must be null when requiresJoinCode is false',
@@ -228,7 +233,17 @@ class Signup {
       limits: data['limits'] is Map<String, dynamic>
           ? SignupLimits.fromMap(data['limits'] as Map<String, dynamic>)
           : null,
+      blockedSundays: _parseStringMap(data['blockedSundays']),
     );
+  }
+
+  static Map<String, String> _parseStringMap(Object? raw) {
+    if (raw is! Map) return const {};
+    final out = <String, String>{};
+    raw.forEach((k, v) {
+      if (k is String && v is String) out[k] = v;
+    });
+    return out;
   }
 
   Map<String, dynamic> toMap() {
@@ -252,6 +267,7 @@ class Signup {
       if (paymentQrImageUrl != null) 'paymentQrImageUrl': paymentQrImageUrl,
       if (askGotra) 'askGotra': askGotra,
       if (limits != null) 'limits': limits!.toMap(),
+      if (blockedSundays.isNotEmpty) 'blockedSundays': blockedSundays,
     };
   }
 
@@ -276,6 +292,7 @@ class Signup {
     String? paymentQrImageUrl,
     bool? askGotra,
     SignupLimits? limits,
+    Map<String, String>? blockedSundays,
   }) {
     final newRequiresJoinCode = requiresJoinCode ?? this.requiresJoinCode;
     return Signup(
@@ -299,6 +316,7 @@ class Signup {
       paymentQrImageUrl: paymentQrImageUrl ?? this.paymentQrImageUrl,
       askGotra: askGotra ?? this.askGotra,
       limits: limits ?? this.limits,
+      blockedSundays: blockedSundays ?? this.blockedSundays,
     );
   }
 

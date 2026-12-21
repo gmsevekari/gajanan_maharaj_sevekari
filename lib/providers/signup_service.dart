@@ -132,7 +132,11 @@ class SignupService with _SignupServiceEntries {
 
   /// Adds multiple slots in a batch (used by the Admin "Generate Sundays" tool)
   /// and refreshes the parent signup's derived `[startDate, endDate]`.
-  Future<int> addSlotsBatch(String signupId, List<SignupSlot> newSlots) async {
+  Future<int> addSlotsBatch(
+    String signupId,
+    List<SignupSlot> newSlots, {
+    Map<String, String>? blockedSundays,
+  }) async {
     if (newSlots.isEmpty) return 0;
     final slotsRef = _slotsRef(signupId);
     for (var i = 0; i < newSlots.length; i += _batchLimit) {
@@ -155,6 +159,7 @@ class SignupService with _SignupServiceEntries {
       'endDate': range.endDate != null
           ? Timestamp.fromDate(range.endDate!)
           : null,
+      if (blockedSundays != null) 'blockedSundays': blockedSundays,
       'updatedAt': Timestamp.fromDate(_now()),
     });
     return newSlots.length;
