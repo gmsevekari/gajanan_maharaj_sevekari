@@ -125,6 +125,7 @@ class _SignupDetailScreenState extends State<SignupDetailScreen> {
       MaterialPageRoute(
         builder: (_) => MySignupsScreen(
           signupId: _signupId,
+          signup: signup,
           groupId: signup.groupId,
           requiresJoinCode: signup.requiresJoinCode,
           deviceId: _deviceId!,

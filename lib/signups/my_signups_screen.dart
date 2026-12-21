@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/fitted_app_bar_title.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
+import 'package:gajanan_maharaj_sevekari/models/signup.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup_entry.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup_entry_details.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup_slot.dart';
@@ -15,6 +16,7 @@ import 'package:gajanan_maharaj_sevekari/signups/widgets/claim_my_signup_dialog.
 import 'package:gajanan_maharaj_sevekari/signups/widgets/my_signups_section.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_entry_edit_dialog.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_mobile_app_notice.dart';
+import 'package:gajanan_maharaj_sevekari/signups/widgets/sponsorship_payment_sheet.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/phone_number_field.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/themed_icon.dart';
@@ -31,6 +33,10 @@ import 'package:gajanan_maharaj_sevekari/widgets/english_only.dart';
 class MySignupsScreen extends StatefulWidget {
   final String signupId;
   final String deviceId;
+
+  /// Optional parent [Signup]; when it is a sponsorship sign-up, tapping an
+  /// entry opens its Zelle / payment details screen.
+  final Signup? signup;
 
   /// Optional Firebase Auth UID (anonymous or signed-in) used to load
   /// server-booked sponsorship entries alongside legacy [deviceId] entries.
@@ -70,6 +76,7 @@ class MySignupsScreen extends StatefulWidget {
     super.key,
     required this.signupId,
     required this.deviceId,
+    this.signup,
     this.ownerUid,
     this.groupId,
     this.requiresJoinCode = false,
@@ -229,6 +236,37 @@ class _MySignupsScreenState extends State<MySignupsScreen>
     }
   }
 
+  Future<void> _openPaymentDetails(SignupEntry entry, SignupSlot? slot) async {
+    final signup = widget.signup;
+    if (signup == null || !signup.isSponsorship) return;
+    SignupEntryPrivateDetails? priv;
+    if (entry.id != null) {
+      try {
+        priv = await _service.fetchPrivateDetails(widget.signupId, entry.id!);
+      } catch (e) {
+        debugPrint('MySignupsScreen._openPaymentDetails fetch failed: $e');
+      }
+    }
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SponsorshipPaymentScreen(
+          signup: signup,
+          slots: slot != null ? [slot] : const [],
+          sponsorName: entry.name,
+          gotra: priv?.gotra ?? entry.gotra,
+          email: priv?.email ?? entry.email,
+          paymentMethod:
+              priv?.paymentMethod ??
+              entry.paymentMethod ??
+              SignupPaymentMethod.zelle,
+          isPostBooking: false,
+        ),
+      ),
+    );
+  }
+
   Future<void> _cancelEntry(SignupEntry entry, AppLocalizations l10n) async {
     try {
       if (entry.ownerUid != null && entry.ownerUid!.isNotEmpty) {
@@ -346,6 +384,10 @@ class _MySignupsScreenState extends State<MySignupsScreen>
                       }
                     }
 
+                    final onTapEntry = (widget.signup?.isSponsorship ?? false)
+                        ? _openPaymentDetails
+                        : null;
+
                     return TabBarView(
                       physics: const NeverScrollableScrollPhysics(),
                       controller: _tabController,
@@ -356,11 +398,13 @@ class _MySignupsScreenState extends State<MySignupsScreen>
                           onCancelEntry: (entry) =>
                               _confirmCancelEntry(entry, l10n),
                           onEditEntry: (entry) => _editEntry(entry, l10n),
+                          onTapEntry: onTapEntry,
                           emptyMessage: l10n.signupNoMySignups,
                         ),
                         MySignupsSection(
                           entries: past,
                           slots: slots,
+                          onTapEntry: onTapEntry,
                           emptyMessage: l10n.signupNoMySignups,
                         ),
                       ],

@@ -22,6 +22,7 @@ class MySignupsSection extends StatelessWidget {
   final List<SignupSlot> slots;
   final void Function(SignupEntry entry)? onCancelEntry;
   final void Function(SignupEntry entry)? onEditEntry;
+  final void Function(SignupEntry entry, SignupSlot? slot)? onTapEntry;
   final String emptyMessage;
 
   const MySignupsSection({
@@ -31,6 +32,7 @@ class MySignupsSection extends StatelessWidget {
     required this.emptyMessage,
     this.onCancelEntry,
     this.onEditEntry,
+    this.onTapEntry,
   });
 
   @override
@@ -75,7 +77,12 @@ class MySignupsSection extends StatelessWidget {
         for (final entry in entries)
           Card(
             margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onTapEntry == null
+                  ? null
+                  : () => onTapEntry!(entry, slotFor(entry.slotId)),
+              child: Padding(
               // 16 all round. With buttons the right and bottom edges are 4:
               // a text button adds 12 beside its label and its own height
               // around it, which brings the label back to 16 from the edge.
@@ -137,6 +144,7 @@ class MySignupsSection extends StatelessWidget {
                   ],
                 ],
               ),
+            ),
             ),
           ),
       ],
