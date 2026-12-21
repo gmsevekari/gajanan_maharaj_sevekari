@@ -33,6 +33,8 @@ const _saarFile =
     'resources/texts/datta_maharaj/bhajans/shri_gurucharitra_saar.json';
 const _saarVideoId = 'Lnu1Hb2nW1E';
 const _saarCoupletCount = 50;
+// Heading, refrain couplet, six stanzas of eight lines, closing line.
+const _saarStanzaSizes = [1, 2, 8, 8, 8, 8, 8, 8, 1];
 const _palkhiFile =
     'resources/texts/datta_maharaj/bhajans/nighalo_ghevun_dattachi_palkhi.json';
 const _palkhiBlockCount = 10; // five stanzas and five Digambara refrains
@@ -303,6 +305,19 @@ void main() {
         expect(
           lines.where((line) => line.endsWith('?')),
           hasLength(_saarCoupletCount),
+        );
+      }
+    });
+
+    test('Shri Gurucharitra Saar has an empty line after each stanza', () {
+      final data = _readJson(_saarFile);
+
+      for (final key in ['content_mr', 'content_en']) {
+        final stanzas = (data[key] as String).split('\n\n');
+        expect(
+          stanzas.map((stanza) => stanza.split('\n').length),
+          _saarStanzaSizes,
+          reason: key,
         );
       }
     });
