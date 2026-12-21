@@ -16,6 +16,9 @@ const _prasadFile =
     'resources/texts/other/other_stotras/prasad_ha_maja_dyava.json';
 const _prasadVideoId = 'UGMN4_6Ozq4';
 const _prasadStanzaCount = 5;
+const _defaultVideoId = 'M0HQiZi36uk';
+const _pradakshinaFile =
+    'resources/texts/datta_maharaj/bhajans/dhanya_dhanya_ho_pradakshina.json';
 
 Map<String, dynamic> _readJson(String path) =>
     json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
@@ -146,6 +149,32 @@ void main() {
             .allMatches(data['content_en'] as String)
             .length,
         _prasadStanzaCount,
+      );
+    });
+  });
+
+  group('Datta Maharaj bhajans', () {
+    test('lists Dhanya Dhanya Ho Pradakshina', () {
+      final datta = deityConfigs.firstWhere((c) => c['id'] == 'datta_maharaj');
+
+      expect(_listedTextFiles(datta), contains(_pradakshinaFile));
+    });
+
+    test('Dhanya Dhanya Ho Pradakshina has its refrain and stanzas 1..5', () {
+      final data = _readJson(_pradakshinaFile);
+      final marathi = data['content_mr'] as String;
+
+      expect(data['youtube_video_id'], _defaultVideoId);
+      expect(marathi, contains('धृ'));
+      expect(
+        RegExp(r'॥ ([१-५]) ॥').allMatches(marathi).map((m) => m.group(1)),
+        ['१', '२', '३', '४', '५'],
+      );
+      expect(
+        RegExp(r'\|\| (\d) \|\|')
+            .allMatches(data['content_en'] as String)
+            .map((m) => m.group(1)),
+        ['1', '2', '3', '4', '5'],
       );
     });
   });
