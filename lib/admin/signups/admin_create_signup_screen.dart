@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/fitted_app_bar_title.dart';
 import 'package:gajanan_maharaj_sevekari/admin/signups/widgets/generate_sundays_dialog.dart';
 import 'package:gajanan_maharaj_sevekari/admin/signups/widgets/slot_form_row.dart';
@@ -181,7 +182,20 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
     });
   }
 
-  void _applySponsorshipTemplate() {
+  static const String _templateHeaderAsset =
+      'resources/images/gajanan_maharaj/sponsorship/sponsorship_header.png';
+
+  Future<void> _applySponsorshipTemplate() async {
+    Uint8List? templateBytes;
+    if (_headerImageBytes == null) {
+      try {
+        final data = await rootBundle.load(_templateHeaderAsset);
+        templateBytes = data.buffer.asUint8List();
+      } catch (e) {
+        debugPrint('Failed to load sponsorship header template: $e');
+      }
+    }
+    if (!mounted) return;
     setState(() {
       _signupType = SignupType.sponsorship;
       _askGotra = true;
@@ -212,6 +226,11 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
       }
       if (_maxVastraPerMonthController.text.trim().isEmpty) {
         _maxVastraPerMonthController.text = '2';
+      }
+      if (_headerImageBytes == null && templateBytes != null) {
+        _headerImageBytes = templateBytes;
+        _headerImageContentType = 'image/png';
+        _imageError = null;
       }
       _blockedSundays = Map<String, String>.from(
         GenerateSundaysDialog.festivalSundays2027,
