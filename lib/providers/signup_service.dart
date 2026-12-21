@@ -159,7 +159,7 @@ class SignupService with _SignupServiceEntries {
       'endDate': range.endDate != null
           ? Timestamp.fromDate(range.endDate!)
           : null,
-      if (blockedSundays != null) 'blockedSundays': blockedSundays,
+      'blockedSundays': ?blockedSundays,
       'updatedAt': Timestamp.fromDate(_now()),
     });
     return newSlots.length;

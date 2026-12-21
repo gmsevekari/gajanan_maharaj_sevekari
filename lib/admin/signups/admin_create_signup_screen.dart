@@ -3,6 +3,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/fitted_app_bar_title.dart';
+import 'package:gajanan_maharaj_sevekari/admin/signups/widgets/generate_sundays_dialog.dart';
 import 'package:gajanan_maharaj_sevekari/admin/signups/widgets/slot_form_row.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/models/admin_user.dart';
@@ -79,6 +80,7 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
   SignupType _signupType = SignupType.standard;
   bool _askGotra = false;
   bool _requiresJoinCode = false;
+  Map<String, String> _blockedSundays = const {};
   bool _isLoading = false;
   String? _slotsError;
   final List<_SlotFormRowData> _slots = [];
@@ -177,10 +179,50 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
     });
   }
 
+  void _applySponsorshipTemplate() {
+    setState(() {
+      _signupType = SignupType.sponsorship;
+      _askGotra = true;
+      if (_titleEnController.text.trim().isEmpty) {
+        _titleEnController.text = 'Weekly Vastra & Haar Sponsorship';
+      }
+      if (_titleMrController.text.trim().isEmpty) {
+        _titleMrController.text = 'साप्ताहिक वस्त्र व हार प्रायोजकत्व';
+      }
+      if (_descEnController.text.trim().isEmpty) {
+        _descEnController.text =
+            'Sponsor Maharaj & Vitthal Rakhumai Vastra Set (\$151) or '
+            'Haar (\$101) for Weekly Sunday Abhishek Seva.';
+      }
+      if (_descMrController.text.trim().isEmpty) {
+        _descMrController.text =
+            'साप्ताहिक रविवार अभिषेक सेवेसाठी महाराज व विठ्ठल रखुमाई '
+            'वस्त्र सेट (\$151) किंवा हार (\$101) प्रायोजित करा.';
+      }
+      if (_zellePayeeController.text.trim().isEmpty) {
+        _zellePayeeController.text = 'SAIBABA SEATTLE';
+      }
+      if (_zelleIdController.text.trim().isEmpty) {
+        _zelleIdController.text = 'gajananmaharajseattle@gmail.com';
+      }
+      if (_zelleUrlController.text.trim().isEmpty) {
+        _zelleUrlController.text = 'https://tinyurl.com/Sea-GM-Zelle-Pay';
+      }
+      if (_maxVastraPerMonthController.text.trim().isEmpty) {
+        _maxVastraPerMonthController.text = '2';
+      }
+      _blockedSundays = Map<String, String>.from(
+        GenerateSundaysDialog.festivalSundays2027,
+      );
+      _slotsError = null;
+    });
+  }
+
   Future<void> _submit() async {
     final localizations = lookupAppLocalizations(const Locale('en'));
     final formValid = _formKey.currentState!.validate();
-    final hasSlots = _slots.isNotEmpty;
+    final isSponsorship = _signupType == SignupType.sponsorship;
+    final hasSlots = _slots.isNotEmpty || isSponsorship;
 
     setState(() {
       _slotsError = hasSlots ? null : localizations.signupSlotsRequiredError;
@@ -247,6 +289,7 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
         limits: isSponsorship && maxVastra != null && maxVastra > 0
             ? SignupLimits(maxPerMonth: {'vastra': maxVastra})
             : null,
+        blockedSundays: isSponsorship ? _blockedSundays : const {},
       );
 
       await _service.createSignupWithSlots(signup, slots);
@@ -461,6 +504,18 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
                       },
                     ),
                     if (_signupType == SignupType.sponsorship) ...[
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          key: const Key('applySponsorshipTemplateButton'),
+                          icon: const Icon(Icons.auto_fix_high, size: 18),
+                          label: const Text(
+                            'Fill Weekly Vastra & Haar Template',
+                          ),
+                          onPressed: _applySponsorshipTemplate,
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
