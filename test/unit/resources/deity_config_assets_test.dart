@@ -23,6 +23,9 @@ const _swapnatStanzaCount = 6;
 const _digambaraFile =
     'resources/texts/datta_maharaj/bhajans/datta_digambara_ya_ho.json';
 const _digambaraVideoId = 'CSbRFJeXJHg';
+const _avadhutaFile =
+    'resources/texts/datta_maharaj/bhajans/maj_bhetuni_ja_ho_avadhuta.json';
+const _avadhutaVideoId = 'TCJUBOdGQ6o';
 const _palkhiFile =
     'resources/texts/datta_maharaj/bhajans/nighalo_ghevun_dattachi_palkhi.json';
 const _palkhiBlockCount = 10; // five stanzas and five Digambara refrains
@@ -235,6 +238,24 @@ void main() {
       final english = (data['content_en'] as String).split('\n');
 
       expect(data['youtube_video_id'], _digambaraVideoId);
+      expect(
+        english.map((line) => line.isEmpty),
+        marathi.map((line) => line.isEmpty),
+      );
+    });
+
+    test('lists Maj Bhetuni Ja Ho Avadhuta', () {
+      final datta = deityConfigs.firstWhere((c) => c['id'] == 'datta_maharaj');
+
+      expect(_listedTextFiles(datta), contains(_avadhutaFile));
+    });
+
+    test('Maj Bhetuni Ja Ho Avadhuta has its video and matching lines', () {
+      final data = _readJson(_avadhutaFile);
+      final marathi = (data['content_mr'] as String).split('\n');
+      final english = (data['content_en'] as String).split('\n');
+
+      expect(data['youtube_video_id'], _avadhutaVideoId);
       expect(
         english.map((line) => line.isEmpty),
         marathi.map((line) => line.isEmpty),
