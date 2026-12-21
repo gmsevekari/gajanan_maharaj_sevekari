@@ -17,6 +17,9 @@ const _prasadFile =
 const _prasadVideoId = 'UGMN4_6Ozq4';
 const _prasadStanzaCount = 5;
 const _defaultVideoId = 'M0HQiZi36uk';
+const _swapnatFile =
+    'resources/texts/datta_maharaj/bhajans/swapnat_ale_majhya_guru_dev_datta.json';
+const _swapnatStanzaCount = 6;
 const _pradakshinaFile =
     'resources/texts/datta_maharaj/bhajans/dhanya_dhanya_ho_pradakshina.json';
 
@@ -176,6 +179,24 @@ void main() {
             .map((m) => m.group(1)),
         ['1', '2', '3', '4', '5'],
       );
+    });
+
+    test('lists Swapnat Ale Majhya Guru Dev Datta', () {
+      final datta = deityConfigs.firstWhere((c) => c['id'] == 'datta_maharaj');
+
+      expect(_listedTextFiles(datta), contains(_swapnatFile));
+    });
+
+    test('Swapnat Ale Majhya Guru Dev Datta has its video and stanzas', () {
+      final data = _readJson(_swapnatFile);
+
+      expect(data['youtube_video_id'], _defaultVideoId);
+      for (final key in ['content_mr', 'content_en']) {
+        expect(
+          (data[key] as String).split('\n\n'),
+          hasLength(_swapnatStanzaCount),
+        );
+      }
     });
   });
 }
