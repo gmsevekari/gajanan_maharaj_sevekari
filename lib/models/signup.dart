@@ -9,6 +9,9 @@ enum SignupStatus {
   /// Parses a Firestore string value, defaulting to [draft] for a missing,
   /// wrong-typed, or unrecognized value rather than throwing.
   static SignupStatus fromValue(String? value) {
+    if (value == Signup.publishedSponsorshipStatus) {
+      return SignupStatus.published;
+    }
     return SignupStatus.values.firstWhere(
       (status) => status.name == value,
       orElse: () => SignupStatus.draft,
@@ -116,6 +119,11 @@ class SignupLimits {
 /// (stored in its own `slots` subcollection) that devotees claim via
 /// entries in a flat `entries` subcollection.
 class Signup {
+  /// Firestore status value stored for published sponsorship sign-ups so
+  /// older app versions (which query `status == 'published'`) never display
+  /// sponsorship sign-ups without Gotra, Payment Method, or Zelle support.
+  static const String publishedSponsorshipStatus = 'published_sponsorship';
+
   final String? id;
   final String titleEn;
   final String titleMr;
@@ -253,7 +261,9 @@ class Signup {
       'descriptionEn': descriptionEn,
       'descriptionMr': descriptionMr,
       'groupId': groupId,
-      'status': status.name,
+      'status': isSponsorship && status == SignupStatus.published
+          ? publishedSponsorshipStatus
+          : status.name,
       'requiresJoinCode': requiresJoinCode,
       'joinCode': joinCode,
       'startDate': startDate != null ? Timestamp.fromDate(startDate!) : null,

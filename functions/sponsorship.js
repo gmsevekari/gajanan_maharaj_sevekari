@@ -256,7 +256,10 @@ async function bookSlotsHandler({
     if (!signupSnap.exists) return {status: "NOT_FOUND"};
     const signup = signupSnap.data() || {};
 
-    if (signup.status !== "published") return {status: "SIGNUP_CLOSED"};
+    if (signup.status !== "published" &&
+        signup.status !== "published_sponsorship") {
+      return {status: "SIGNUP_CLOSED"};
+    }
     if (signup.endDate && typeof signup.endDate.toDate === "function" &&
         signup.endDate.toDate() < now) {
       return {status: "SIGNUP_CLOSED"};

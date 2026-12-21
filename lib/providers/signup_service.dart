@@ -261,7 +261,13 @@ class SignupService with _SignupServiceEntries {
   Stream<List<Signup>> getActiveSignups(String groupId) {
     return _signupsRef
         .where('groupId', isEqualTo: groupId)
-        .where('status', isEqualTo: SignupStatus.published.name)
+        .where(
+          'status',
+          whereIn: [
+            SignupStatus.published.name,
+            Signup.publishedSponsorshipStatus,
+          ],
+        )
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
@@ -278,7 +284,11 @@ class SignupService with _SignupServiceEntries {
         .where('groupId', isEqualTo: groupId)
         .where(
           'status',
-          whereIn: [SignupStatus.closed.name, SignupStatus.published.name],
+          whereIn: [
+            SignupStatus.closed.name,
+            SignupStatus.published.name,
+            Signup.publishedSponsorshipStatus,
+          ],
         )
         .orderBy('createdAt', descending: true)
         .snapshots()
@@ -407,8 +417,15 @@ class SignupService with _SignupServiceEntries {
     String signupId,
     SignupStatus newStatus,
   ) async {
+    var wireStatus = newStatus.name;
+    if (newStatus == SignupStatus.published) {
+      final snap = await _signupsRef.doc(signupId).get();
+      if (snap.data()?['type'] == SignupType.sponsorship.name) {
+        wireStatus = Signup.publishedSponsorshipStatus;
+      }
+    }
     await _signupsRef.doc(signupId).update({
-      'status': newStatus.name,
+      'status': wireStatus,
       'updatedAt': Timestamp.now(),
     });
   }
