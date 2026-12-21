@@ -137,7 +137,7 @@ class SponsorshipPaymentScreen extends StatelessWidget {
                         ],
                         const Divider(height: 24),
                       ],
-                      _row(theme, l10n.signupEntryNameLabel, sponsorName),
+                      _row(theme, l10n.sponsorshipFullNameLabel, sponsorName),
                       if (gotra != null && gotra!.isNotEmpty)
                         _row(theme, l10n.sponsorshipGotraLabel, gotra!),
                       _row(theme, l10n.sponsorshipSelectedSevaLabel, slotNames),

@@ -891,6 +891,7 @@
   "sponsorshipMonthQuotaFullBanner": "{month} Vastra quota पूर्ण झाला आहे ({count}/{max}) — Haar slots अजूनही available आहेत",
   "sponsorshipTotalAmountLabel": "Total: ${amount}",
   "sponsorshipContinueButton": "Continue",
+  "sponsorshipFullNameLabel": "पूर्ण नाव",
   "sponsorshipGotraLabel": "Gotra",
   "sponsorshipGotraRequired": "Gotra आवश्यक आहे",
   "sponsorshipPaymentMethodHeading": "Payment Method",

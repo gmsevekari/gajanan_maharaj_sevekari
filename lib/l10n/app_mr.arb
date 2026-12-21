@@ -1051,6 +1051,7 @@
   "sponsorshipMonthQuotaFullBanner": "{month} वस्त्र कोटा पूर्ण झाला आहे ({count}/{max}) — हार स्लॉट अजूनही उपलब्ध आहेत",
   "sponsorshipTotalAmountLabel": "एकूण: ${amount}",
   "sponsorshipContinueButton": "पुढे जा",
+  "sponsorshipFullNameLabel": "पूर्ण नाव",
   "sponsorshipGotraLabel": "गोत्र",
   "sponsorshipGotraRequired": "गोत्र आवश्यक आहे",
   "sponsorshipPaymentMethodHeading": "पेमेंट पद्धत",

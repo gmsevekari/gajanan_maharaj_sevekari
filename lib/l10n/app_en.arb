@@ -1111,6 +1111,7 @@
     }
   },
   "sponsorshipContinueButton": "Continue",
+  "sponsorshipFullNameLabel": "Full Name",
   "sponsorshipGotraLabel": "Gotra",
   "sponsorshipGotraRequired": "Gotra is required",
   "sponsorshipPaymentMethodHeading": "Payment Method",

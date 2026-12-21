@@ -190,6 +190,7 @@ class _SponsorshipBookingDialogState extends State<SponsorshipBookingDialog> {
     return AlertDialog(
       title: Text(l10n.signupClaimSlotTitle),
       content: SingleChildScrollView(
+        padding: const EdgeInsets.only(top: 6),
         child: Form(
           key: _formKey,
           child: Column(
@@ -200,7 +201,7 @@ class _SponsorshipBookingDialogState extends State<SponsorshipBookingDialog> {
                 key: const Key('sponsorshipNameField'),
                 controller: _nameController,
                 maxLength: SignupEntry.maxNameLength,
-                decoration: _decoration(l10n.signupEntryNameLabel),
+                decoration: _decoration(l10n.sponsorshipFullNameLabel),
                 validator: (v) => (v == null || v.trim().isEmpty)
                     ? l10n.signupEntryNameRequired
                     : null,

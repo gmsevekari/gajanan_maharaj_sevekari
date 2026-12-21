@@ -2849,6 +2849,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sponsorshipContinueButton => 'Continue';
 
   @override
+  String get sponsorshipFullNameLabel => 'Full Name';
+
+  @override
   String get sponsorshipGotraLabel => 'Gotra';
 
   @override
@@ -5841,6 +5844,9 @@ class AppLocalizationsEnMr extends AppLocalizationsEn {
 
   @override
   String get sponsorshipContinueButton => 'Continue';
+
+  @override
+  String get sponsorshipFullNameLabel => 'पूर्ण नाव';
 
   @override
   String get sponsorshipGotraLabel => 'Gotra';

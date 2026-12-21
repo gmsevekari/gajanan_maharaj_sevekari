@@ -2858,6 +2858,9 @@ class AppLocalizationsMr extends AppLocalizations {
   String get sponsorshipContinueButton => 'पुढे जा';
 
   @override
+  String get sponsorshipFullNameLabel => 'पूर्ण नाव';
+
+  @override
   String get sponsorshipGotraLabel => 'गोत्र';
 
   @override

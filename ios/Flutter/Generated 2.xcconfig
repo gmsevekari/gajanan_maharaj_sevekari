@@ -1,0 +1,16 @@
+// This is a generated file; do not edit or check into version control.
+FLUTTER_ROOT=/Users/Mayuresh/flutter
+FLUTTER_APPLICATION_PATH=/Users/Mayuresh/Desktop/Desktop - Pooja’s MacBook Air/GM/gajanan_maharaj_sevekari
+FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=/Users/Mayuresh/Desktop/Desktop - Pooja’s MacBook Air/GM/gajanan_maharaj_sevekari/ios/Flutter/ephemeral/Packages/.packages/FlutterFramework
+COCOAPODS_PARALLEL_CODE_SIGN=true
+FLUTTER_TARGET=/Users/Mayuresh/Desktop/Desktop - Pooja’s MacBook Air/GM/gajanan_maharaj_sevekari/lib/main.dart
+FLUTTER_BUILD_DIR=build
+FLUTTER_BUILD_NAME=1.0.59
+FLUTTER_BUILD_NUMBER=62
+EXCLUDED_ARCHS[sdk=iphonesimulator*]=i386
+EXCLUDED_ARCHS[sdk=iphoneos*]=armv7
+DART_DEFINES=RkxVVFRFUl9CVUlMRF9OQU1FPTEuMC41OQ==,RkxVVFRFUl9CVUlMRF9OVU1CRVI9NjI=,RkxVVFRFUl9WRVJTSU9OPTMuNDcuNg==,RkxVVFRFUl9DSEFOTkVMPXN0YWJsZQ==,RkxVVFRFUl9HSVRfVVJMPWh0dHBzOi8vZ2l0aHViLmNvbS9mbHV0dGVyL2ZsdXR0ZXIuZ2l0,RkxVVFRFUl9GUkFNRVdPUktfUkVWSVNJT049NWZjMzQ2ODM5Yg==,RkxVVFRFUl9FTkdJTkVfUkVWSVNJT049NjkyMTM2Y2I2NQ==,RkxVVFRFUl9EQVJUX1ZFUlNJT049My4xMy41
+DART_OBFUSCATION=false
+TRACK_WIDGET_CREATION=true
+TREE_SHAKE_ICONS=false
+PACKAGE_CONFIG=/Users/Mayuresh/Desktop/Desktop - Pooja’s MacBook Air/GM/gajanan_maharaj_sevekari/.dart_tool/package_config.json

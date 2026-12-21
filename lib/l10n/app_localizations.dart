@@ -5431,6 +5431,12 @@ abstract class AppLocalizations {
   /// **'Continue'**
   String get sponsorshipContinueButton;
 
+  /// No description provided for @sponsorshipFullNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Name'**
+  String get sponsorshipFullNameLabel;
+
   /// No description provided for @sponsorshipGotraLabel.
   ///
   /// In en, this message translates to:
