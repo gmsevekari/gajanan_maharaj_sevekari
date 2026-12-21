@@ -7,6 +7,8 @@ const logger = require("firebase-functions/logger");
 const {DateTime} = require("luxon");
 
 const GMAIL_USER = "gajananmaharajseattle@gmail.com";
+const DEFAULT_SHEET_TAB = "Sponsorships";
+const CANCELLED_SHEET_TAB = "cancelled";
 const MAX_INSTANCES = 10;
 const MAX_NAME_LEN = 99;
 const MAX_GOTRA_LEN = 99;
@@ -17,6 +19,7 @@ const RECOVERY_TTL_MINUTES = 15;
 const MAX_RECOVERY_ATTEMPTS = 5;
 
 const gmailAppPassword = defineSecret("GMAIL_APP_PASSWORD");
+const sponsorshipSheetId = defineSecret("SPONSORSHIP_SHEET_ID");
 
 /**
  * Escapes HTML special characters to prevent HTML injection / XSS in emails.
@@ -372,6 +375,7 @@ async function bookSlotsHandler({
         slots: emailSlots,
         name: cleanName,
         gotra: cleanGotra,
+        phone: cleanPhone,
         email: cleanEmail,
         paymentMethod,
         createdAt: joinedAt,
@@ -462,12 +466,16 @@ async function cancelEntryHandler({
           entryId,
           slotId: entry.slotId,
           labelEn: slot.labelEn || "",
+          suggestedAmount: slot.suggestedAmount || 0,
           startIso: slot.startAt ? slot.startAt.toDate().toISOString() : null,
           endIso: slot.endAt ? slot.endAt.toDate().toISOString() : null,
+          timezone: slot.timezone || "America/Los_Angeles",
         }] : [],
         name: entry.name || "",
         gotra: priv.gotra || "",
+        phone: priv.phone || entry.phone || "",
         email,
+        paymentMethod: priv.paymentMethod || "",
         createdAt: admin.firestore.Timestamp.fromDate(now),
       });
     }
@@ -634,17 +642,163 @@ exports.recoverEntries = onCall(
 );
 
 /**
- * Trigger: sends confirmation or cancellation email with RFC 5545 .ics invite.
+ * Writes a row into the first empty row (row 2+) of [tabName] using RAW input
+ * mode so user-supplied names cannot execute as spreadsheet formulas.
+ * @param {string} sheetId Google Spreadsheet ID.
+ * @param {Array<string|number>} row Values for columns A..L.
+ * @param {string} [tabName] Sheet tab name.
+ */
+async function writeRowToSheetRaw(
+    sheetId,
+    row,
+    tabName = DEFAULT_SHEET_TAB,
+) {
+  if (!sheetId) return;
+  const {google} = require("googleapis");
+  const auth = new google.auth.GoogleAuth({
+    scopes: ["https://www.googleapis.com/auth/spreadsheets"],
+  });
+  const sheets = google.sheets({version: "v4", auth});
+  const colA = await sheets.spreadsheets.values.get({
+    spreadsheetId: sheetId,
+    range: `'${tabName}'!A:A`,
+  });
+  const existing = colA.data.values || [];
+  let targetRow = Math.max(existing.length + 1, 2);
+  for (let i = 1; i < existing.length; i++) {
+    if (!existing[i] || !existing[i][0] ||
+        String(existing[i][0]).trim() === "") {
+      targetRow = i + 1;
+      break;
+    }
+  }
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: sheetId,
+    range: `'${tabName}'!A${targetRow}:L${targetRow}`,
+    valueInputOption: "RAW",
+    requestBody: {values: [row]},
+  });
+}
+
+/**
+ * Deletes [entryId] from the main Sponsorships tab and writes it to cancelled.
+ * @param {string} sheetId Google Spreadsheet ID.
+ * @param {string} entryId Entry ID in column A.
+ * @param {Array<string|number>} cancelledRow Row to write to cancelled tab.
+ */
+async function moveRowToCancelledTab(sheetId, entryId, cancelledRow) {
+  if (!sheetId) return;
+  await writeRowToSheetRaw(sheetId, cancelledRow, CANCELLED_SHEET_TAB);
+
+  const {google} = require("googleapis");
+  const auth = new google.auth.GoogleAuth({
+    scopes: ["https://www.googleapis.com/auth/spreadsheets"],
+  });
+  const sheets = google.sheets({version: "v4", auth});
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: sheetId,
+    range: `'${DEFAULT_SHEET_TAB}'!A:A`,
+  });
+  const rows = res.data.values || [];
+  const rowIndex = rows.findIndex((r) => r && r[0] === entryId);
+  if (rowIndex === -1) return;
+
+  const meta = await sheets.spreadsheets.get({
+    spreadsheetId: sheetId,
+    fields: "sheets.properties(sheetId,title)",
+  });
+  const mainSheet = (meta.data.sheets || []).find(
+      (s) => s.properties && s.properties.title === DEFAULT_SHEET_TAB,
+  );
+  if (!mainSheet) return;
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId: sheetId,
+    requestBody: {
+      requests: [{
+        deleteDimension: {
+          range: {
+            sheetId: mainSheet.properties.sheetId,
+            dimension: "ROWS",
+            startIndex: rowIndex,
+            endIndex: rowIndex + 1,
+          },
+        },
+      }],
+    },
+  });
+}
+
+/**
+ * Formats a sheet row for a sponsorship slot event.
+ * @param {Object} data Event document data.
+ * @param {Object} slot Slot info inside event.
+ * @param {string} statusLabel "Active" or "Cancelled".
+ * @return {Array<string|number>} Row values A..L.
+ */
+function buildSponsorshipSheetRow(data, slot, statusLabel) {
+  const zone = slot.timezone || "America/Los_Angeles";
+  const ts = data.createdAt && typeof data.createdAt.toDate === "function" ?
+    DateTime.fromJSDate(data.createdAt.toDate(), {zone})
+        .toFormat("yyyy-MM-dd HH:mm:ss") :
+    DateTime.now().setZone(zone).toFormat("yyyy-MM-dd HH:mm:ss");
+  const sundayDt = slot.startIso ?
+    DateTime.fromISO(slot.startIso, {zone}) : null;
+  return [
+    slot.entryId || "",
+    ts,
+    statusLabel,
+    sundayDt ? sundayDt.toFormat("yyyy-MM-dd") : "",
+    sundayDt ? sundayDt.toFormat("yyyy-MM") : "",
+    slot.labelEn || "",
+    Number(slot.suggestedAmount) || 0,
+    data.name || "",
+    data.gotra || "",
+    data.phone || "",
+    data.email || "",
+    formatPaymentMethod(data.paymentMethod),
+  ];
+}
+
+/**
+ * Trigger: sends confirmation or cancellation email with RFC 5545 .ics invite
+ * and syncs sponsorship rows to Google Sheets using RAW mode.
  */
 exports.onSignupEmailEvent = onDocumentCreated(
     {
       document: "signup_email_events/{eventId}",
-      secrets: [gmailAppPassword],
+      secrets: [gmailAppPassword, sponsorshipSheetId],
     },
     async (event) => {
       const snap = event.data;
       if (!snap) return;
       const data = snap.data() || {};
+      const slots = Array.isArray(data.slots) ? data.slots : [];
+
+      // 1. Sync to Google Sheets (RAW mode prevents formula injection)
+      try {
+        const sheetId = sponsorshipSheetId.value();
+        if (sheetId) {
+          for (const slot of slots) {
+            if (data.kind === "booking") {
+              await writeRowToSheetRaw(
+                  sheetId,
+                  buildSponsorshipSheetRow(data, slot, "Active"),
+                  DEFAULT_SHEET_TAB,
+              );
+            } else if (data.kind === "cancellation" && slot.entryId) {
+              await moveRowToCancelledTab(
+                  sheetId,
+                  slot.entryId,
+                  buildSponsorshipSheetRow(data, slot, "Cancelled"),
+              );
+            }
+          }
+        }
+      } catch (err) {
+        logger.error("Failed to sync sponsorship to Google Sheet", err);
+      }
+
       if (!isValidSingleEmail(data.email)) return;
 
       const pass = gmailAppPassword.value();
@@ -659,7 +813,6 @@ exports.onSignupEmailEvent = onDocumentCreated(
         auth: {user: GMAIL_USER, pass},
       });
 
-      const slots = Array.isArray(data.slots) ? data.slots : [];
       const total = slots.reduce(
           (sum, s) => sum + (Number(s.suggestedAmount) || 0), 0);
       const safeName = escapeHtml(data.name || "");
