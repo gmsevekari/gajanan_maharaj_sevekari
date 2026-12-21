@@ -341,6 +341,9 @@ class SignupService with _SignupServiceEntries {
     String? descriptionMr,
     bool? requiresJoinCode,
     String? newJoinCode,
+    Map<String, String>? blockedSundays,
+    SignupZelleInfo? zelle,
+    SignupLimits? limits,
   }) async {
     final switchingOn = requiresJoinCode == true;
     if (switchingOn && (newJoinCode == null || newJoinCode.trim().isEmpty)) {
@@ -363,6 +366,9 @@ class SignupService with _SignupServiceEntries {
       'titleMr': ?titleMr,
       'descriptionEn': ?descriptionEn,
       'descriptionMr': ?descriptionMr,
+      'blockedSundays': ?blockedSundays,
+      if (zelle != null) 'zelle': zelle.toMap(),
+      if (limits != null) 'limits': limits.toMap(),
     };
     if (fields.isEmpty && requiresJoinCode == null) return;
 
