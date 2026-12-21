@@ -20,6 +20,9 @@ const _defaultVideoId = 'M0HQiZi36uk';
 const _swapnatFile =
     'resources/texts/datta_maharaj/bhajans/swapnat_ale_majhya_guru_dev_datta.json';
 const _swapnatStanzaCount = 6;
+const _digambaraFile =
+    'resources/texts/datta_maharaj/bhajans/datta_digambara_ya_ho.json';
+const _digambaraVideoId = 'CSbRFJeXJHg';
 const _palkhiFile =
     'resources/texts/datta_maharaj/bhajans/nighalo_ghevun_dattachi_palkhi.json';
 const _palkhiBlockCount = 10; // five stanzas and five Digambara refrains
@@ -218,6 +221,24 @@ void main() {
           hasLength(_palkhiBlockCount),
         );
       }
+    });
+
+    test('lists Datta Digambara Ya Ho', () {
+      final datta = deityConfigs.firstWhere((c) => c['id'] == 'datta_maharaj');
+
+      expect(_listedTextFiles(datta), contains(_digambaraFile));
+    });
+
+    test('Datta Digambara Ya Ho has its video and matching line breaks', () {
+      final data = _readJson(_digambaraFile);
+      final marathi = (data['content_mr'] as String).split('\n');
+      final english = (data['content_en'] as String).split('\n');
+
+      expect(data['youtube_video_id'], _digambaraVideoId);
+      expect(
+        english.map((line) => line.isEmpty),
+        marathi.map((line) => line.isEmpty),
+      );
     });
   });
 }
