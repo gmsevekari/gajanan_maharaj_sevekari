@@ -20,6 +20,9 @@ const _defaultVideoId = 'M0HQiZi36uk';
 const _swapnatFile =
     'resources/texts/datta_maharaj/bhajans/swapnat_ale_majhya_guru_dev_datta.json';
 const _swapnatStanzaCount = 6;
+const _palkhiFile =
+    'resources/texts/datta_maharaj/bhajans/nighalo_ghevun_dattachi_palkhi.json';
+const _palkhiBlockCount = 10; // five stanzas and five Digambara refrains
 const _pradakshinaFile =
     'resources/texts/datta_maharaj/bhajans/dhanya_dhanya_ho_pradakshina.json';
 
@@ -195,6 +198,24 @@ void main() {
         expect(
           (data[key] as String).split('\n\n'),
           hasLength(_swapnatStanzaCount),
+        );
+      }
+    });
+
+    test('lists Nighalo Ghevun Dattachi Palkhi', () {
+      final datta = deityConfigs.firstWhere((c) => c['id'] == 'datta_maharaj');
+
+      expect(_listedTextFiles(datta), contains(_palkhiFile));
+    });
+
+    test('Nighalo Ghevun Dattachi Palkhi has its video and refrains', () {
+      final data = _readJson(_palkhiFile);
+
+      expect(data['youtube_video_id'], _defaultVideoId);
+      for (final key in ['content_mr', 'content_en']) {
+        expect(
+          (data[key] as String).split('\n\n'),
+          hasLength(_palkhiBlockCount),
         );
       }
     });
