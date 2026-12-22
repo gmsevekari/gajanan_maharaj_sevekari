@@ -16,6 +16,8 @@ const _prasadFile =
     'resources/texts/other/other_stotras/prasad_ha_maja_dyava.json';
 const _prasadVideoId = 'UGMN4_6Ozq4';
 const _prasadStanzaCount = 5;
+const _shubhamFile =
+    'resources/texts/other/other_stotras/shubham_karoti_kalyanam.json';
 const _defaultVideoId = 'M0HQiZi36uk';
 const _swapnatFile =
     'resources/texts/datta_maharaj/bhajans/swapnat_ale_majhya_guru_dev_datta.json';
@@ -199,6 +201,25 @@ void main() {
   });
 
   group('Other stotras', () {
+    test('lists Shubham Karoti Kalyanam', () {
+      final other = deityConfigs.firstWhere((c) => c['id'] == 'other');
+
+      expect(_listedTextFiles(other), contains(_shubhamFile));
+    });
+
+    test('Shubham Karoti Kalyanam has its video and stanzas 1..3', () {
+      final data = _readJson(_shubhamFile);
+      final marathi = data['content_mr'] as String;
+
+      expect(data['youtube_video_id'], _defaultVideoId);
+      expect(marathi.split('\n\n'), hasLength(3));
+      expect(
+        RegExp(r'॥ ([१-३]) ॥').allMatches(marathi).map((m) => m.group(1)),
+        ['१', '२', '३'],
+      );
+      expect((data['content_en'] as String).split('\n\n'), hasLength(3));
+    });
+
     test('lists Prasad Ha Maja Dyava', () {
       final other = deityConfigs.firstWhere((c) => c['id'] == 'other');
 
