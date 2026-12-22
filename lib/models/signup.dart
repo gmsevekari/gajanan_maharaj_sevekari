@@ -24,11 +24,13 @@ enum SignupType {
   standard,
   sponsorship;
 
+  /// Firestore wire value stored in the `type` field of every signup document.
+  String get wireValue =>
+      this == SignupType.sponsorship ? 'sponsorship' : 'Regular-signup';
+
   static SignupType fromValue(String? value) {
-    return SignupType.values.firstWhere(
-      (t) => t.name == value,
-      orElse: () => SignupType.standard,
-    );
+    if (value == 'sponsorship') return SignupType.sponsorship;
+    return SignupType.standard;
   }
 }
 
@@ -272,7 +274,7 @@ class Signup {
       'updatedAt': Timestamp.fromDate(updatedAt),
       'createdBy': createdBy,
       'headerImageUrl': headerImageUrl,
-      if (type != SignupType.standard) 'type': type.name,
+      'type': type.wireValue,
       if (zelle != null) 'zelle': zelle!.toMap(),
       if (paymentQrImageUrl != null) 'paymentQrImageUrl': paymentQrImageUrl,
       if (askGotra) 'askGotra': askGotra,
