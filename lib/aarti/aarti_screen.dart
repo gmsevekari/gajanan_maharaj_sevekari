@@ -46,6 +46,8 @@ class AartiScreen extends StatelessWidget {
         return localizations.dailyAartis;
       case 'eventAartis':
         return localizations.eventAartis;
+      case 'otherAartis':
+        return localizations.otherAartis;
       default:
         return '';
     }

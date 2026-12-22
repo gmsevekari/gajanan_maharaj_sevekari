@@ -239,6 +239,21 @@
               "file": "datta_jayanti_aarti.json"
             }
           ]
+        },
+        {
+          "id": "other",
+          "title_key": "otherAartis",
+          "contentType": "aarti",
+          "textResourceDirectory": "resources/texts/gajanan_maharaj/aartis/other",
+          "files": [
+            {
+              "file": "gajanan_maharaj_aarti.json",
+              "textResourceDirectory": "resources/texts/other/other_aartis"
+            },
+            {
+              "file": "jai_gajanana_aarti.json"
+            }
+          ]
         }
       ]
     },

@@ -17,7 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 
-version: 1.0.59+62
+version: 1.0.60+63
 
 environment:
   sdk: ^3.10.4
@@ -132,6 +132,7 @@ flutter:
     - resources/texts/gajanan_maharaj/bhajans/
     - resources/texts/gajanan_maharaj/aartis/daily/
     - resources/texts/gajanan_maharaj/aartis/event/
+    - resources/texts/gajanan_maharaj/aartis/other/
     - resources/texts/gajanan_maharaj/namavali/
     - resources/texts/gajanan_maharaj/stories/videos/
     - resources/texts/gajanan_maharaj/stories/text/
