@@ -98,8 +98,7 @@ void main() {
       expect(a, isNot(equals(c)));
     });
 
-    test('updateSignupStatus publishes sponsorship as published_sponsorship',
-        () async {
+    test('updateSignupStatus publishes sponsorship as published', () async {
       final firestore = FakeFirebaseFirestore();
       final service = SignupService(firestore: firestore);
       final now = DateTime(2026, 12, 20);
@@ -118,7 +117,7 @@ void main() {
 
       await service.updateSignupStatus(id, SignupStatus.published);
       final snap = await firestore.collection('signups').doc(id).get();
-      expect(snap.data()?['status'], Signup.publishedSponsorshipStatus);
+      expect(snap.data()?['status'], SignupStatus.published.name);
     });
 
     test('duplicateSignup preserves sponsorship configuration fields', () async {

@@ -327,13 +327,7 @@ class SignupService with _SignupServiceEntries {
   Stream<List<Signup>> getActiveSignups(String groupId) {
     return _signupsRef
         .where('groupId', isEqualTo: groupId)
-        .where(
-          'status',
-          whereIn: [
-            SignupStatus.published.name,
-            Signup.publishedSponsorshipStatus,
-          ],
-        )
+        .where('status', isEqualTo: SignupStatus.published.name)
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
@@ -350,11 +344,7 @@ class SignupService with _SignupServiceEntries {
         .where('groupId', isEqualTo: groupId)
         .where(
           'status',
-          whereIn: [
-            SignupStatus.closed.name,
-            SignupStatus.published.name,
-            Signup.publishedSponsorshipStatus,
-          ],
+          whereIn: [SignupStatus.closed.name, SignupStatus.published.name],
         )
         .orderBy('createdAt', descending: true)
         .snapshots()
@@ -481,23 +471,10 @@ class SignupService with _SignupServiceEntries {
 
   Future<void> updateSignupStatus(
     String signupId,
-    SignupStatus newStatus, {
-    bool? isSponsorship,
-  }) async {
-    var statusWire = newStatus.name;
-    if (newStatus == SignupStatus.published) {
-      var sponsorship = isSponsorship;
-      if (sponsorship == null) {
-        final snap = await _signupsRef.doc(signupId).get();
-        sponsorship =
-            snap.data()?['type'] == SignupType.sponsorship.wireValue;
-      }
-      if (sponsorship) {
-        statusWire = Signup.publishedSponsorshipStatus;
-      }
-    }
+    SignupStatus newStatus,
+  ) async {
     await _signupsRef.doc(signupId).update({
-      'status': statusWire,
+      'status': newStatus.name,
       'updatedAt': Timestamp.now(),
     });
   }

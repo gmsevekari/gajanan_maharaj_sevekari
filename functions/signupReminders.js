@@ -35,7 +35,7 @@ const LOOK_AHEAD = 14 * DAY;
 const ALL_DAY_REMINDER_HOUR = 9;
 
 // Reminders are for sign-ups people can actually attend.
-const SENDING_STATUSES = ["published", "published_sponsorship", "closed"];
+const SENDING_STATUSES = ["published", "closed"];
 
 const ANDROID_CHANNEL = "signup_reminders";
 const MAX_NAME_LENGTH = 80;

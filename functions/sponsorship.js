@@ -364,8 +364,7 @@ async function bookSlotsHandler({
     if (!signupSnap.exists) return {status: "NOT_FOUND"};
     const signup = signupSnap.data() || {};
 
-    if (signup.status !== "published" &&
-        signup.status !== "published_sponsorship") {
+    if (signup.status !== "published") {
       return {status: "SIGNUP_CLOSED"};
     }
     if (signup.endDate && typeof signup.endDate.toDate === "function" &&
@@ -681,8 +680,7 @@ async function updateMyEntryHandler({
     if (!adminUser && entry.ownerUid !== auth.uid) {
       throw new HttpsError("permission-denied", "Not the entry owner.");
     }
-    if (!adminUser && signup.status !== "published" &&
-        signup.status !== "published_sponsorship") {
+    if (!adminUser && signup.status !== "published") {
       return {status: "SIGNUP_CLOSED"};
     }
     if (!adminUser && entry.slotId) {
@@ -1214,8 +1212,7 @@ async function rescheduleEntryHandler({
     if (!signupSnap.exists) return {status: "NOT_FOUND"};
     const signup = signupSnap.data() || {};
 
-    if (signup.status !== "published" &&
-        signup.status !== "published_sponsorship") {
+    if (signup.status !== "published") {
       return {status: "SIGNUP_CLOSED"};
     }
     if (signup.endDate && typeof signup.endDate.toDate === "function" &&

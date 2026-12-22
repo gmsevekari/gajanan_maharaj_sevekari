@@ -260,11 +260,7 @@ class _AdminSignupDetailScreenState extends State<AdminSignupDetailScreen> {
     AppLocalizations l10n,
   ) async {
     try {
-      await _service.updateSignupStatus(
-        signup.id!,
-        newStatus,
-        isSponsorship: signup.isSponsorship,
-      );
+      await _service.updateSignupStatus(signup.id!, newStatus);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
