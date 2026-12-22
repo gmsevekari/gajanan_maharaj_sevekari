@@ -22,6 +22,9 @@ const _defaultVideoId = 'M0HQiZi36uk';
 const _swapnatFile =
     'resources/texts/datta_maharaj/bhajans/swapnat_ale_majhya_guru_dev_datta.json';
 const _swapnatStanzaCount = 6;
+const _pradakshinaVideoId = 'e9imwZ80-pU';
+const _swapnatVideoId = 'HLDHhc71uYk';
+const _palkhiVideoId = 'LN-vI8Q5Zes';
 const _digambaraFile =
     'resources/texts/datta_maharaj/bhajans/datta_digambara_ya_ho.json';
 const _digambaraVideoId = 'CSbRFJeXJHg';
@@ -256,7 +259,7 @@ void main() {
       final data = _readJson(_pradakshinaFile);
       final marathi = data['content_mr'] as String;
 
-      expect(data['youtube_video_id'], _defaultVideoId);
+      expect(data['youtube_video_id'], _pradakshinaVideoId);
       expect(marathi, contains('धृ'));
       expect(
         RegExp(r'॥ ([१-५]) ॥').allMatches(marathi).map((m) => m.group(1)),
@@ -279,7 +282,7 @@ void main() {
     test('Swapnat Ale Majhya Guru Dev Datta has its video and stanzas', () {
       final data = _readJson(_swapnatFile);
 
-      expect(data['youtube_video_id'], _defaultVideoId);
+      expect(data['youtube_video_id'], _swapnatVideoId);
       for (final key in ['content_mr', 'content_en']) {
         expect(
           (data[key] as String).split('\n\n'),
@@ -297,7 +300,7 @@ void main() {
     test('Nighalo Ghevun Dattachi Palkhi has its video and refrains', () {
       final data = _readJson(_palkhiFile);
 
-      expect(data['youtube_video_id'], _defaultVideoId);
+      expect(data['youtube_video_id'], _palkhiVideoId);
       for (final key in ['content_mr', 'content_en']) {
         expect(
           (data[key] as String).split('\n\n'),
