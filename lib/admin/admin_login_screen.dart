@@ -83,6 +83,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           });
         }
       } else {
+        await _auth.signOut();
+        await GoogleSignIn.instance.signOut();
+        await AnonymousAuthService.ensureSignedIn(auth: _auth);
+        if (!mounted) return;
         setState(() {
           _errorMessage = localizations.errorRetrieveEmail;
         });
@@ -92,15 +96,24 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       if (e.code != GoogleSignInExceptionCode.canceled &&
           e.code != GoogleSignInExceptionCode.interrupted) {
         debugPrint('Error signing in with Google: $e');
+        if (mounted) {
+          setState(() {
+            _errorMessage = localizations.signInError;
+          });
+        }
+      }
+    } on Exception catch (e) {
+      debugPrint('Error signing in with Google: $e');
+      if (AnonymousAuthService.isSignedInAdmin(_auth.currentUser)) {
+        await _auth.signOut();
+        await GoogleSignIn.instance.signOut();
+        await AnonymousAuthService.ensureSignedIn(auth: _auth);
+      }
+      if (mounted) {
         setState(() {
           _errorMessage = localizations.signInError;
         });
       }
-    } catch (e) {
-      debugPrint('Error signing in with Google: $e');
-      setState(() {
-        _errorMessage = localizations.signInError;
-      });
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

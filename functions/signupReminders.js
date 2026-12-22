@@ -482,10 +482,10 @@ async function remindSlot({deps, signups, doc}) {
   const signup = signups.get(signupId);
   if (!isSendable(signup)) return none;
 
-  if (maybeManualPrasad) {
-    kinds = dueReminders({slot, now, signup});
-    if (kinds.length === 0) return none;
-  }
+  // Always recompute with the loaded signup so manual Prasad slots (without
+  // `slot.seva`) get only 2-week/3-day reminders and never 24h/1h reminders.
+  kinds = dueReminders({slot, now, signup});
+  if (kinds.length === 0) return none;
   if (!await hasDeviceEntry({db, signupId, slotId: doc.id})) return none;
 
   const tally = {sent: 0, unrecorded: 0};

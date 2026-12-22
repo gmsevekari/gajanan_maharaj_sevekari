@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/fitted_app_bar_title.dart';
@@ -69,6 +70,7 @@ class _SignupDetailScreenState extends State<SignupDetailScreen> {
       unawaited(_getDeviceId());
     }
     if (widget.firestore == null && widget.signupService == null) {
+      _ownerUid = FirebaseAuth.instance.currentUser?.uid;
       unawaited(_loadOwnerUid());
     }
   }

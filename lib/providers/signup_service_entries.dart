@@ -475,12 +475,14 @@ mixin _SignupServiceEntries {
     required String email,
     required String action,
     String? code,
+    String? deviceId,
   }) async {
     final response = await _functions.httpsCallable('recoverEntries').call({
       'signupId': signupId,
       'email': email,
       'action': action,
       'code': ?code,
+      'deviceId': ?deviceId,
     });
     final data = response.data;
     if (data is Map) return Map<String, dynamic>.from(data);
@@ -546,7 +548,6 @@ mixin _SignupServiceEntries {
   /// email, gotra, paymentMethod, note) for server-booked sponsorship/prasad
   /// entries where contact details live in the admin/owner-only subdoc.
   Stream<List<SignupEntry>> getAllEntriesForAdmin(String signupId) {
-    final privateCache = <String, SignupEntryPrivateDetails?>{};
     return getAllEntries(signupId).asyncMap((entries) async {
       final enriched = await Future.wait(
         entries.map((entry) async {
@@ -554,12 +555,8 @@ mixin _SignupServiceEntries {
           if (id == null || (entry.phone != null && entry.email != null)) {
             return entry;
           }
-          if (privateCache.containsKey(id)) {
-            return entry.withPrivateDetails(privateCache[id]);
-          }
           try {
             final priv = await fetchPrivateDetails(signupId, id);
-            privateCache[id] = priv;
             if (priv != null) return entry.withPrivateDetails(priv);
           } on Exception catch (_) {
             // Fall back to public entry fields if private subdoc is absent.

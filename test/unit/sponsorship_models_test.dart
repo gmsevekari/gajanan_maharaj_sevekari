@@ -1,9 +1,14 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup_entry.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup_slot.dart';
 import 'package:gajanan_maharaj_sevekari/providers/signup_service.dart';
+import 'package:gajanan_maharaj_sevekari/utils/anonymous_auth_service.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockUser extends Mock implements User {}
 
 void main() {
   group('Unified Sponsorship Signup models', () {
@@ -216,6 +221,104 @@ void main() {
       expect(privDoc.data()?['phone'], '+14255551234');
       expect(privDoc.data()?['email'], 'aarav@example.com');
       expect(privDoc.data()?['note'], 'Private note');
+    });
+
+    test('AnonymousAuthService.isSignedInAdmin rejects null and anonymous users',
+        () {
+      expect(AnonymousAuthService.isSignedInAdmin(null), isFalse);
+      final anon = _MockUser();
+      when(() => anon.isAnonymous).thenReturn(true);
+      expect(AnonymousAuthService.isSignedInAdmin(anon), isFalse);
+
+      final admin = _MockUser();
+      when(() => admin.isAnonymous).thenReturn(false);
+      expect(AnonymousAuthService.isSignedInAdmin(admin), isTrue);
+    });
+
+    test('getMyEntries merges and deduplicates ownerUid and deviceId entries',
+        () async {
+      final firestore = FakeFirebaseFirestore();
+      final service = SignupService(firestore: firestore);
+      final now = DateTime(2026, 12, 20);
+      final signupId = await service.createSignup(
+        Signup(
+          titleEn: 'Weekly Vastra',
+          titleMr: 'वस्त्र',
+          groupId: 'g1',
+          type: SignupType.sponsorship,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: 'admin@test.com',
+        ),
+      );
+      final entriesRef =
+          firestore.collection('signups').doc(signupId).collection('entries');
+      await entriesRef.doc('e1').set(
+        SignupEntry(
+          slotId: 's1',
+          name: 'Both',
+          deviceId: 'dev_1',
+          ownerUid: 'uid_1',
+          joinedAt: now,
+        ).toMap(),
+      );
+      await entriesRef.doc('e2').set(
+        SignupEntry(
+          slotId: 's2',
+          name: 'OwnerOnly',
+          ownerUid: 'uid_1',
+          joinedAt: now,
+        ).toMap(),
+      );
+      await entriesRef.doc('e3').set(
+        SignupEntry(
+          slotId: 's3',
+          name: 'DeviceOnly',
+          deviceId: 'dev_1',
+          joinedAt: now,
+        ).toMap(),
+      );
+
+      final list = await service
+          .getMyEntries(signupId, deviceId: 'dev_1', ownerUid: 'uid_1')
+          .firstWhere((e) => e.length == 3);
+      expect(list.map((e) => e.id).toSet(), {'e1', 'e2', 'e3'});
+    });
+
+    test('addSlotsBatch persists slots and blockedSundays', () async {
+      final firestore = FakeFirebaseFirestore();
+      final service = SignupService(firestore: firestore);
+      final now = DateTime(2026, 12, 20);
+      final signupId = await service.createSignup(
+        Signup(
+          titleEn: 'Weekly Vastra',
+          titleMr: 'वस्त्र',
+          groupId: 'g1',
+          type: SignupType.sponsorship,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: 'admin@test.com',
+        ),
+      );
+      final added = await service.addSlotsBatch(
+        signupId,
+        [
+          SignupSlot(
+            labelEn: 'Vastra',
+            labelMr: 'वस्त्र',
+            capacity: 1,
+            sortOrder: 0,
+            createdAt: now,
+          ),
+        ],
+        blockedSundays: const {'2027-02-28': 'Prakat Din'},
+      );
+      expect(added, 1);
+      final snap = await firestore.collection('signups').doc(signupId).get();
+      expect(
+        snap.data()?['blockedSundays'],
+        {'2027-02-28': 'Prakat Din'},
+      );
     });
   });
 }

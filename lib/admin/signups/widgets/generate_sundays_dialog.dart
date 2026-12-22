@@ -89,6 +89,19 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
     return dates;
   }
 
+  bool get _hasInvalidPrice {
+    if (widget.isPrasad) return false;
+    if (_includeVastra) {
+      final v = double.tryParse(_vastraPriceController.text.trim());
+      if (v == null || v < 0) return true;
+    }
+    if (_includeHaar) {
+      final h = double.tryParse(_haarPriceController.text.trim());
+      if (h == null || h < 0) return true;
+    }
+    return false;
+  }
+
   List<SignupSlot> _previewSlots() {
     if (widget.isPrasad) {
       return SponsorshipSlotGenerator.generatePrasadSundays(
@@ -324,7 +337,7 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
           child: Text(l10n.cancel),
         ),
         ElevatedButton(
-          onPressed: preview.isEmpty
+          onPressed: preview.isEmpty || _hasInvalidPrice
               ? null
               : () => Navigator.pop(
                   context,

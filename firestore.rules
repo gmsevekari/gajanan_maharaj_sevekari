@@ -274,28 +274,43 @@ service cloud.firestore {
       allow read: if true;
     }
 
-    // Sign-Up Signups: Publicly readable; Admin writable at the signup level
-    function isSundayScheduleSignup(signupId) {
+    // Sign-Up Signups: Publicly readable; scoped to super_admin or the signup's
+    // group_admin / signup_coordinator for writes and private PII reads.
+    function isSignupAdminForGroup(groupId) {
+      return isSuperAdmin()
+        || (isAdmin()
+            && getAdminData().roles.hasAny(['group_admin', 'signup_coordinator'])
+            && getAdminData().get('groupId', null) == groupId);
+    }
+
+    function isSignupAdmin(signupId) {
+      let signupDoc = get(/databases/$(database)/documents/signups/$(signupId));
+      return isSuperAdmin()
+        || (signupDoc != null && isSignupAdminForGroup(signupDoc.data.get('groupId', null)));
+    }
+
+    function isStandardSignup(signupId) {
       let signupDoc = get(/databases/$(database)/documents/signups/$(signupId));
       return signupDoc != null
-        && (signupDoc.data.get('type', 'standard') == 'sponsorship'
-            || signupDoc.data.get('type', 'standard') == 'prasad');
+        && signupDoc.data.get('type', 'standard') != 'sponsorship'
+        && signupDoc.data.get('type', 'standard') != 'prasad';
     }
 
     match /signups/{signupId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create: if isSignupAdminForGroup(request.resource.data.get('groupId', null));
+      allow update, delete: if isSignupAdminForGroup(resource.data.get('groupId', null));
 
       match /slots/{slotId} {
         allow read: if true;
-        allow create, delete: if isAdmin();
+        allow create, delete: if isSignupAdmin(signupId);
         // A devotee claiming/cancelling a standard slot isn't an admin, but the
         // claimSlot/cancelEntry transaction still needs to increment or
         // decrement claimedCount on their behalf. Sponsorship and Prasad
         // sign-ups go through Cloud Functions (Admin SDK), so direct client
         // slot updates are restricted to admins for those types.
-        allow update: if isAdmin()
-          || (!isSundayScheduleSignup(signupId)
+        allow update: if isSignupAdmin(signupId)
+          || (isStandardSignup(signupId)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedCount'])
               && request.resource.data.claimedCount is int
               && request.resource.data.claimedCount >= 0
@@ -306,12 +321,11 @@ service cloud.firestore {
 
       match /entries/{entryId} {
         allow read: if true;
-        // Standard sign-up entries can be created directly by devotees.
-        // Sponsorship and Prasad bookings must go through Cloud Functions
-        // (Admin SDK) or an admin so server-side limits and private PII
-        // subdocuments cannot be bypassed.
-        allow create: if isAdmin()
-          || (!isSundayScheduleSignup(signupId)
+        // Standard sign-up entries can be created directly by devotees (only
+        // under an existing standard sign-up). Sponsorship and Prasad bookings
+        // must go through Cloud Functions (Admin SDK) or an admin.
+        allow create: if isSignupAdmin(signupId)
+          || (isStandardSignup(signupId)
               && request.resource.data.keys().hasAll(['slotId', 'name', 'joinedAt'])
               && request.resource.data.keys().hasOnly(['slotId', 'name', 'phone', 'email', 'deviceId', 'pledgeAmount', 'note', 'joinedAt'])
               && request.resource.data.slotId is string
@@ -321,8 +335,8 @@ service cloud.firestore {
         // A devotee may correct their own standard entry's details. Entries
         // with an ownerUid or belonging to Sponsorship/Prasad sign-ups must
         // be updated via the updateMyEntry Cloud Function (or an admin).
-        allow update: if isAdmin()
-          || (!isSundayScheduleSignup(signupId)
+        allow update: if isSignupAdmin(signupId)
+          || (isStandardSignup(signupId)
               && resource.data.get('ownerUid', null) == null
               && resource.data.get('deviceId', '') != null
               && resource.data.get('deviceId', '') != ''
@@ -331,20 +345,20 @@ service cloud.firestore {
         // Standard entries can be deleted when tied to a device; entries with
         // ownerUid or belonging to Sponsorship/Prasad sign-ups must be
         // cancelled via the cancelEntry Cloud Function (or an admin).
-        allow delete: if isAdmin()
-          || (!isSundayScheduleSignup(signupId)
+        allow delete: if isSignupAdmin(signupId)
+          || (isStandardSignup(signupId)
               && resource.data.get('ownerUid', null) == null
               && resource.data.deviceId != null);
 
         // Private contact & sponsorship details (phone, email, gotra,
         // paymentMethod, note, emailStatus). Readable ONLY by the entry's
-        // owner (authenticated via anonymous Auth ownerUid) or an admin.
+        // owner (authenticated via anonymous Auth ownerUid) or a scoped admin.
         match /private/{docId} {
-          allow read: if isAdmin() || (
+          allow read: if isSignupAdmin(signupId) || (
             request.auth != null &&
-            get(/databases/$(database)/documents/signups/$(signupId)/entries/$(entryId)).data.ownerUid == request.auth.uid
+            get(/databases/$(database)/documents/signups/$(signupId)/entries/$(entryId)).data.get('ownerUid', null) == request.auth.uid
           );
-          allow write: if isAdmin();
+          allow write: if isSignupAdmin(signupId);
         }
       }
     }

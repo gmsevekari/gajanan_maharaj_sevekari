@@ -607,6 +607,9 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
                       onSelectionChanged: (selection) {
                         final picked = selection.first;
                         setState(() {
+                          if (_signupType != picked) {
+                            _useTemplateSundays = false;
+                          }
                           _signupType = picked;
                           if (picked == SignupType.sponsorship) {
                             _askGotra = true;

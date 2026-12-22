@@ -108,10 +108,22 @@ function isSafeHttpsUrl(value) {
  */
 function sanitizeSheetCell(value) {
   if (typeof value !== "string") return value;
-  if (/^[=+\-@\t\r]/.test(value)) {
+  if (/^\s*[=+\-@\t\r\n]/.test(value)) {
     return `'${value}`;
   }
   return value;
+}
+
+/**
+ * Normalizes a slot's seva key into its reschedulable family so any Prasad
+ * slot (`prasad_1`, `prasad_2`, `prasad_3`) can move to any other Prasad slot
+ * while still preventing cross-seva moves (e.g. `haar` <-> `vastra`).
+ * @param {?string} seva Raw slot seva value.
+ * @return {?string} Normalized seva family.
+ */
+function sevaFamily(seva) {
+  if (typeof seva !== "string" || !seva) return null;
+  return seva.startsWith("prasad_") ? "prasad" : seva;
 }
 
 /**
@@ -209,20 +221,39 @@ function blockedSundaysFromEventDocs(eventDocs, zone = "America/Los_Angeles") {
 }
 
 /**
- * Checks whether the caller is an allowlisted admin with verified email.
+ * Fetches the caller's allowlisted admin record (or null if not an admin).
  * @param {Object} db Firestore instance.
  * @param {Object} auth Callable request.auth.
- * @return {Promise<boolean>} True if admin.
+ * @return {Promise<?Object>} Admin allowlist document data, or null.
  */
-async function isCallerAdmin(db, auth) {
+async function getCallerAdminRecord(db, auth) {
   if (!auth || !auth.token || !auth.token.email_verified || !auth.token.email) {
-    return false;
+    return null;
   }
   const doc = await db
       .collection("admin_allowlist")
       .doc(auth.token.email)
       .get();
-  return doc.exists;
+  return doc.exists ? (doc.data() || {}) : null;
+}
+
+/**
+ * Checks whether [adminRecord] has sign-up management permissions for
+ * [signupGroupId]: `super_admin`, or `group_admin`/`signup_coordinator`
+ * scoped to the same `groupId`.
+ * @param {?Object} adminRecord Allowlist doc data.
+ * @param {?string} signupGroupId Target signup's groupId.
+ * @return {boolean} True when authorized.
+ */
+function isAdminAuthorizedForSignup(adminRecord, signupGroupId) {
+  if (!adminRecord) return false;
+  const roles = Array.isArray(adminRecord.roles) ? adminRecord.roles : [];
+  if (roles.includes("super_admin")) return true;
+  if (!roles.includes("group_admin") && !roles.includes("signup_coordinator")) {
+    return false;
+  }
+  if (!signupGroupId) return false;
+  return adminRecord.groupId === signupGroupId;
 }
 
 /**
@@ -253,7 +284,9 @@ function buildCalendarIcs({
   if (gotra) descParts.push(`Gotra: ${gotra}`);
   if (amount != null) descParts.push(`Suggested Donation: $${amount}`);
   if (zelle && zelle.id) descParts.push(`Zelle ID: ${zelle.id}`);
-  if (zelle && zelle.url) descParts.push(`Zelle Link: ${zelle.url}`);
+  if (zelle && isSafeHttpsUrl(zelle.url)) {
+    descParts.push(`Zelle Link: ${zelle.url.trim()}`);
+  }
 
   const lines = [
     "BEGIN:VCALENDAR",
@@ -396,9 +429,11 @@ async function bookSlotsHandler({
       allSlotDocs = allSlotsSnap.docs;
     }
 
-    // Read live special events from `events` collection for sponsorship and
-    // prasad sign-ups so blocked Sundays always stay in sync with Events.
-    let blockedSundays = {};
+    // Merge admin-configured `signup.blockedSundays` with live special events
+    // from `events` collection so both manual and calendar blocks apply.
+    let blockedSundays = (signup.blockedSundays &&
+      typeof signup.blockedSundays === "object") ?
+      {...signup.blockedSundays} : {};
     if ((signup.type === "sponsorship" || signup.type === "prasad") &&
         signup.groupId) {
       const eventsSnap = await tx.get(
@@ -406,7 +441,10 @@ async function bookSlotsHandler({
       );
       const firstSlot = slotSnaps.length > 0 ? (slotSnaps[0].data() || {}) : {};
       const zone = firstSlot.timezone || "America/Los_Angeles";
-      blockedSundays = blockedSundaysFromEventDocs(eventsSnap.docs, zone);
+      blockedSundays = {
+        ...blockedSundays,
+        ...blockedSundaysFromEventDocs(eventsSnap.docs, zone),
+      };
     }
 
     // Validate each requested slot (tracking pending additions per seva+month
@@ -539,7 +577,7 @@ async function cancelEntryHandler({
   const cleanReason = typeof reason === "string" ?
     reason.trim().slice(0, MAX_REASON_LEN) : "";
 
-  const adminUser = await isCallerAdmin(db, auth);
+  const adminRecord = await getCallerAdminRecord(db, auth);
   const signupRef = db.collection("signups").doc(signupId);
   const entryRef = signupRef.collection("entries").doc(entryId);
   const privateRef = entryRef.collection("private").doc("details");
@@ -555,14 +593,16 @@ async function cancelEntryHandler({
     const signup = signupSnap.exists ? (signupSnap.data() || {}) : {};
     const entry = entrySnap.data() || {};
     const priv = privateSnap.exists ? (privateSnap.data() || {}) : {};
+    const adminUser = isAdminAuthorizedForSignup(adminRecord, signup.groupId);
 
     if (!adminUser && entry.ownerUid !== auth.uid) {
       throw new HttpsError("permission-denied", "Not the entry owner.");
     }
 
-    const slotRef = signupRef.collection("slots").doc(entry.slotId);
-    const slotSnap = await tx.get(slotRef);
-    const slot = slotSnap.exists ? (slotSnap.data() || {}) : null;
+    const slotRef = entry.slotId ?
+      signupRef.collection("slots").doc(entry.slotId) : null;
+    const slotSnap = slotRef ? await tx.get(slotRef) : null;
+    const slot = slotSnap && slotSnap.exists ? (slotSnap.data() || {}) : null;
 
     if (!adminUser && slot && slot.endAt &&
         typeof slot.endAt.toDate === "function" &&
@@ -573,14 +613,14 @@ async function cancelEntryHandler({
     // 2. ALL WRITES
     tx.delete(entryRef);
     if (privateSnap.exists) tx.delete(privateRef);
-    if (slotSnap.exists && (slot.claimedCount || 0) > 0) {
+    if (slotSnap && slotSnap.exists && (slot.claimedCount || 0) > 0) {
       tx.update(slotRef, {
         claimedCount: admin.firestore.FieldValue.increment(-1),
       });
     }
 
-    const email = priv.email || entry.email;
-    if (signup.type === "sponsorship" && isValidSingleEmail(email)) {
+    const email = priv.email || entry.email || "";
+    if (signup.type === "sponsorship") {
       const eventRef = db.collection("signup_email_events").doc();
       tx.set(eventRef, {
         kind: "cancellation",
@@ -602,7 +642,7 @@ async function cancelEntryHandler({
         name: entry.name || "",
         gotra: priv.gotra || "",
         phone: priv.phone || entry.phone || "",
-        email,
+        email: isValidSingleEmail(email) ? email.trim() : "",
         paymentMethod: priv.paymentMethod || "",
         createdAt: admin.firestore.Timestamp.fromDate(now),
       });
@@ -664,7 +704,7 @@ async function updateMyEntryHandler({
     throw new HttpsError("invalid-argument", "Invalid payment method.");
   }
 
-  const adminUser = await isCallerAdmin(db, auth);
+  const adminRecord = await getCallerAdminRecord(db, auth);
   const signupRef = db.collection("signups").doc(signupId);
   const entryRef = signupRef.collection("entries").doc(entryId);
   const privateRef = entryRef.collection("private").doc("details");
@@ -677,6 +717,7 @@ async function updateMyEntryHandler({
     if (!entrySnap.exists) return {status: "NOT_FOUND"};
     const signup = signupSnap.exists ? (signupSnap.data() || {}) : {};
     const entry = entrySnap.data() || {};
+    const adminUser = isAdminAuthorizedForSignup(adminRecord, signup.groupId);
     if (!adminUser && entry.ownerUid !== auth.uid) {
       throw new HttpsError("permission-denied", "Not the entry owner.");
     }
@@ -698,13 +739,18 @@ async function updateMyEntryHandler({
       name: cleanName,
       updatedAt: admin.firestore.Timestamp.fromDate(now),
     });
-    tx.set(privateRef, {
+    const privateUpdates = {
       phone: cleanPhone || null,
       email: cleanEmail || null,
-      gotra: cleanGotra || null,
-      paymentMethod: paymentMethod || null,
       note: cleanNote || null,
-    }, {merge: true});
+    };
+    if (gotra !== undefined) {
+      privateUpdates.gotra = cleanGotra || null;
+    }
+    if (paymentMethod !== undefined) {
+      privateUpdates.paymentMethod = paymentMethod || null;
+    }
+    tx.set(privateRef, privateUpdates, {merge: true});
     return {status: "SUCCESS"};
   });
 }
@@ -754,10 +800,24 @@ async function recoverEntriesHandler({
       }
     }
 
+    // Always stamp cooldown even when no matching entry exists, preventing
+    // both email enumeration and repeated full-collection scans.
+    const recordCooldownOnly = async () => {
+      const cooldownExpiresAt = DateTime.fromJSDate(now).toUTC()
+          .plus({seconds: RECOVERY_COOLDOWN_SECONDS}).toJSDate();
+      await codeRef.set({
+        signupId,
+        email: normalizedEmail,
+        lastSentAt: admin.firestore.Timestamp.fromDate(now),
+        expiresAt: admin.firestore.Timestamp.fromDate(cooldownExpiresAt),
+      }, {merge: true});
+    };
+
     // Verify signup exists and email has at least one matching entry before
     // sending email, while returning generic CODE_SENT to avoid enumeration.
     const signupSnap = await db.collection("signups").doc(signupId).get();
     if (!signupSnap.exists) {
+      await recordCooldownOnly();
       return {status: "CODE_SENT"};
     }
     const entriesSnap = await db.collection("signups").doc(signupId)
@@ -780,6 +840,7 @@ async function recoverEntriesHandler({
       }
     }
     if (!hasMatch) {
+      await recordCooldownOnly();
       return {status: "CODE_SENT"};
     }
 
@@ -1006,39 +1067,60 @@ function buildSponsorshipSheetRow(data, slot, statusLabel) {
 exports.onSignupEmailEvent = onDocumentCreated(
     {
       document: "signup_email_events/{eventId}",
+      maxInstances: 1,
+      concurrency: 1,
       secrets: [gmailAppPassword, sponsorshipSheetId],
     },
     async (event) => {
       const snap = event.data;
       if (!snap) return;
-      const data = snap.data() || {};
+      const eventRef = snap.ref;
+      const freshSnap = await eventRef.get();
+      if (!freshSnap.exists) return;
+      const data = freshSnap.data() || {};
       const slots = Array.isArray(data.slots) ? data.slots : [];
 
-      // 1. Sync to Google Sheets (RAW mode prevents formula injection)
-      try {
-        const sheetId = sponsorshipSheetId.value();
-        if (sheetId) {
-          for (const slot of slots) {
-            if (data.kind === "booking") {
-              await writeRowToSheetRaw(
-                  sheetId,
-                  buildSponsorshipSheetRow(data, slot, "Active"),
-                  DEFAULT_SHEET_TAB,
-              );
-            } else if (data.kind === "cancellation" && slot.entryId) {
-              await moveRowToCancelledTab(
-                  sheetId,
-                  slot.entryId,
-                  buildSponsorshipSheetRow(data, slot, "Cancelled"),
-              );
+      // 1. Sync to Google Sheets (idempotent; serialized via maxInstances: 1)
+      let sheetSynced = Boolean(data.sheetSynced);
+      if (!sheetSynced) {
+        try {
+          const sheetId = sponsorshipSheetId.value();
+          if (sheetId) {
+            for (const slot of slots) {
+              if (data.kind === "booking") {
+                await writeRowToSheetRaw(
+                    sheetId,
+                    buildSponsorshipSheetRow(data, slot, "Active"),
+                    DEFAULT_SHEET_TAB,
+                );
+              } else if (data.kind === "cancellation" && slot.entryId) {
+                await moveRowToCancelledTab(
+                    sheetId,
+                    slot.entryId,
+                    buildSponsorshipSheetRow(data, slot, "Cancelled"),
+                );
+              }
             }
           }
+          sheetSynced = true;
+          await eventRef.set({sheetSynced: true}, {merge: true});
+        } catch (err) {
+          logger.error("Failed to sync sponsorship to Google Sheet", {
+            code: err && err.code,
+            status: err && err.response && err.response.status,
+            message: err && err.message,
+          });
         }
-      } catch (err) {
-        logger.error("Failed to sync sponsorship to Google Sheet", err);
       }
 
-      if (!isValidSingleEmail(data.email)) return;
+      if (!isValidSingleEmail(data.email)) {
+        if (sheetSynced) await eventRef.delete();
+        return;
+      }
+      if (data.emailSent) {
+        if (sheetSynced) await eventRef.delete();
+        return;
+      }
 
       const pass = gmailAppPassword.value();
       if (!pass) {
@@ -1050,6 +1132,9 @@ exports.onSignupEmailEvent = onDocumentCreated(
       const transporter = nodemailer.createTransport({
         service: "gmail",
         auth: {user: GMAIL_USER, pass},
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
+        socketTimeout: 20000,
       });
 
       const total = slots.reduce(
@@ -1158,6 +1243,7 @@ exports.onSignupEmailEvent = onDocumentCreated(
           html,
           ...(icalEvent ? {icalEvent} : {}),
         });
+        await eventRef.set({emailSent: true}, {merge: true});
         if (data.kind === "booking" && Array.isArray(data.entryIds)) {
           for (const eid of data.entryIds) {
             await db.collection("signups").doc(data.signupId)
@@ -1165,6 +1251,9 @@ exports.onSignupEmailEvent = onDocumentCreated(
                 .collection("private").doc("details")
                 .set({emailStatus: "sent"}, {merge: true});
           }
+        }
+        if (sheetSynced) {
+          await eventRef.delete();
         }
       } catch (err) {
         logger.error("Failed to send signup email", {
@@ -1202,7 +1291,7 @@ async function rescheduleEntryHandler({
     throw new HttpsError("invalid-argument", "Invalid arguments.");
   }
 
-  const callerIsAdmin = await isCallerAdmin(db, auth);
+  const adminRecord = await getCallerAdminRecord(db, auth);
   const signupRef = db.collection("signups").doc(signupId);
   const entryRef = signupRef.collection("entries").doc(entryId);
   const slotsCol = signupRef.collection("slots");
@@ -1211,11 +1300,16 @@ async function rescheduleEntryHandler({
     const signupSnap = await tx.get(signupRef);
     if (!signupSnap.exists) return {status: "NOT_FOUND"};
     const signup = signupSnap.data() || {};
+    const callerIsAdmin = isAdminAuthorizedForSignup(
+        adminRecord,
+        signup.groupId,
+    );
 
-    if (signup.status !== "published") {
+    if (!callerIsAdmin && signup.status !== "published") {
       return {status: "SIGNUP_CLOSED"};
     }
-    if (signup.endDate && typeof signup.endDate.toDate === "function" &&
+    if (!callerIsAdmin && signup.endDate &&
+        typeof signup.endDate.toDate === "function" &&
         signup.endDate.toDate() < now) {
       return {status: "SIGNUP_CLOSED"};
     }
@@ -1240,8 +1334,9 @@ async function rescheduleEntryHandler({
     const oldSlot = oldSlotSnap.exists ? (oldSlotSnap.data() || {}) : null;
     const newSlot = newSlotSnap.data() || {};
 
-    // Prevent cross-seva rescheduling (e.g. moving Haar $101 into Vastra $151).
-    if (oldSlot && (oldSlot.seva || null) !== (newSlot.seva || null)) {
+    // Prevent cross-seva rescheduling (e.g. moving Haar $101 into Vastra $151),
+    // while allowing any prasad_* slot to move to any other prasad_* slot.
+    if (oldSlot && sevaFamily(oldSlot.seva) !== sevaFamily(newSlot.seva)) {
       throw new HttpsError(
           "invalid-argument",
           "Cannot reschedule to a different seva type.",
@@ -1283,17 +1378,23 @@ async function rescheduleEntryHandler({
       }
     }
 
+    let blocked = (signup.blockedSundays &&
+      typeof signup.blockedSundays === "object") ?
+      {...signup.blockedSundays} : {};
     if ((signup.type === "sponsorship" || signup.type === "prasad") &&
         signup.groupId) {
       const eventsSnap = await tx.get(
           db.collection("events").where("groupId", "==", signup.groupId),
       );
       const zone = newSlot.timezone || "America/Los_Angeles";
-      const blocked = blockedSundaysFromEventDocs(eventsSnap.docs, zone);
-      const dateKey = slotDateKey(newSlot);
-      if (dateKey && blocked[dateKey]) {
-        return {status: "FESTIVAL_BLOCKED"};
-      }
+      blocked = {
+        ...blocked,
+        ...blockedSundaysFromEventDocs(eventsSnap.docs, zone),
+      };
+    }
+    const dateKey = slotDateKey(newSlot);
+    if (dateKey && blocked[dateKey]) {
+      return {status: "FESTIVAL_BLOCKED"};
     }
 
     // All reads done — perform atomic move.
@@ -1324,6 +1425,8 @@ exports.isValidSingleEmail = isValidSingleEmail;
 exports.isValidDocId = isValidDocId;
 exports.isSafeHttpsUrl = isSafeHttpsUrl;
 exports.sanitizeSheetCell = sanitizeSheetCell;
+exports.sevaFamily = sevaFamily;
+exports.isAdminAuthorizedForSignup = isAdminAuthorizedForSignup;
 exports.buildCalendarIcs = buildCalendarIcs;
 exports.buildSponsorshipSheetRow = buildSponsorshipSheetRow;
 exports.blockedSundaysFromEventDocs = blockedSundaysFromEventDocs;

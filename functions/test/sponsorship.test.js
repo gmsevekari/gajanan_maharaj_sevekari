@@ -109,11 +109,38 @@ describe("sponsorship Cloud Functions helpers", () => {
 
   it("neutralizes spreadsheet formula prefixes in sheet cells", () => {
     expect(sponsorship.sanitizeSheetCell("=CMD()")).to.equal("'=CMD()");
+    expect(sponsorship.sanitizeSheetCell("  =CMD()")).to.equal("'  =CMD()");
     expect(sponsorship.sanitizeSheetCell("+14255551234"))
         .to.equal("'+14255551234");
     expect(sponsorship.sanitizeSheetCell("-100")).to.equal("'-100");
     expect(sponsorship.sanitizeSheetCell("@evil")).to.equal("'@evil");
     expect(sponsorship.sanitizeSheetCell("Aarav")).to.equal("Aarav");
     expect(sponsorship.sanitizeSheetCell(151)).to.equal(151);
+  });
+
+  it("normalizes Prasad seva keys into one family while keeping Vastra/Haar separate",
+      () => {
+        expect(sponsorship.sevaFamily("prasad_1")).to.equal("prasad");
+        expect(sponsorship.sevaFamily("prasad_2")).to.equal("prasad");
+        expect(sponsorship.sevaFamily("prasad_3")).to.equal("prasad");
+        expect(sponsorship.sevaFamily("vastra")).to.equal("vastra");
+        expect(sponsorship.sevaFamily("haar")).to.equal("haar");
+        expect(sponsorship.sevaFamily(null)).to.equal(null);
+      });
+
+  it("scopes admin authorization by role and groupId", () => {
+    expect(sponsorship.isAdminAuthorizedForSignup(
+        {roles: ["super_admin"]}, "group_a")).to.equal(true);
+    expect(sponsorship.isAdminAuthorizedForSignup(
+        {roles: ["signup_coordinator"], groupId: "group_a"}, "group_a"))
+        .to.equal(true);
+    expect(sponsorship.isAdminAuthorizedForSignup(
+        {roles: ["signup_coordinator"], groupId: "group_b"}, "group_a"))
+        .to.equal(false);
+    expect(sponsorship.isAdminAuthorizedForSignup(
+        {roles: ["parayan_coordinator"], groupId: "group_a"}, "group_a"))
+        .to.equal(false);
+    expect(sponsorship.isAdminAuthorizedForSignup(null, "group_a"))
+        .to.equal(false);
   });
 });

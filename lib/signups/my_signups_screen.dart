@@ -191,6 +191,11 @@ class _MySignupsScreenState extends State<MySignupsScreen>
         if (priv != null) enriched = entry.withPrivateDetails(priv);
       } on Exception catch (error) {
         debugPrint('MySignupsScreen._editEntry private fetch failed: $error');
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l10n.signupEntryEditError)));
+        return;
       }
     }
     if (!mounted) return;
@@ -420,7 +425,7 @@ class _MySignupsScreenState extends State<MySignupsScreen>
 
   Future<void> _cancelEntry(SignupEntry entry, AppLocalizations l10n) async {
     try {
-      if (entry.ownerUid != null && entry.ownerUid!.isNotEmpty) {
+      if (_usesPrivateDetails(entry)) {
         final res = await _service.cancelEntryViaFunction(
           signupId: widget.signupId,
           entryId: entry.id!,
@@ -436,7 +441,7 @@ class _MySignupsScreenState extends State<MySignupsScreen>
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(l10n.signupCancelSignupSuccess)));
-    } catch (_) {
+    } on Exception catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
