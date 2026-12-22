@@ -7,6 +7,7 @@ const {groupNameEn} = require("./groups");
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
 const PACIFIC = "America/Los_Angeles";
 const INDIA = "Asia/Kolkata";
@@ -18,11 +19,16 @@ const INDIA = "Asia/Kolkata";
  * gets no "tomorrow" reminder.
  */
 const REMINDERS = [
-  {key: "day", lead: 24 * HOUR, phrase: "is tomorrow"},
+  {key: "day", lead: DAY, phrase: "is tomorrow"},
   {key: "hour", lead: HOUR, phrase: "starts in 1 hour"},
 ];
+const PRASAD_REMINDERS = [
+  {key: "twoWeeks", lead: 14 * DAY, phrase: "is in 2 weeks"},
+  {key: "threeDays", lead: 3 * DAY, phrase: "is in 3 days"},
+];
+const ALL_REMINDERS = [...REMINDERS, ...PRASAD_REMINDERS];
 const WINDOW = 30 * MINUTE;
-const LOOK_AHEAD = 24 * HOUR;
+const LOOK_AHEAD = 14 * DAY;
 
 // An all-day slot starts at midnight, so "24 hours before" would wake people
 // at midnight: its day reminder goes out at this hour the day before.
@@ -120,13 +126,29 @@ function formatSlotWhen(slot) {
 }
 
 /**
- * How long before its start each reminder goes out, for this slot. An all-day
- * slot gets its day reminder at 9 AM the day before (its zone's wall clock)
- * and no hour reminder: an hour before midnight is no use to anyone.
+ * Whether [slot] belongs to a weekly Sunday Prasad sign-up.
+ * @param {Object} slot A slot document's data.
+ * @param {?Object} [signup] Optional parent sign-up document data.
+ * @return {boolean} True for Prasad slots.
+ */
+function isPrasadSlot(slot, signup) {
+  if (signup && signup.type === "prasad") return true;
+  return !!(slot && typeof slot.seva === "string" &&
+      slot.seva.startsWith("prasad_"));
+}
+
+/**
+ * How long before its start each reminder goes out, for this slot. Prasad
+ * slots get 2-week and 3-day reminders; all other slots get 24-hour and
+ * 1-hour reminders (or 9 AM the day before for all-day slots).
  * @param {Object} slot A slot document's data (with startAt and endAt).
+ * @param {?Object} [signup] Optional parent sign-up document data.
  * @return {Array<{key: string, lead: number}>} The reminders and their leads.
  */
-function leadsFor(slot) {
+function leadsFor(slot, signup) {
+  if (isPrasadSlot(slot, signup)) {
+    return PRASAD_REMINDERS.map(({key, lead}) => ({key, lead}));
+  }
   if (!isAllDay(slot)) {
     return REMINDERS.map(({key, lead}) => ({key, lead}));
   }
@@ -144,16 +166,16 @@ function leadsFor(slot) {
  * @param {Object} args The slot.
  * @param {Object} args.slot The slot document's data.
  * @param {number} args.now Now, in ms since the epoch.
- * @return {string[]} The due reminder keys ("day", "hour"): none for a slot
- *   without a date or already reminded for its current start time.
+ * @param {?Object} [args.signup] Optional parent sign-up data.
+ * @return {string[]} The due reminder keys.
  */
-function dueReminders({slot, now}) {
+function dueReminders({slot, now, signup}) {
   if (!slot.startAt || !slot.endAt) return [];
 
   const start = slot.startAt.toMillis();
   const ahead = start - now;
   const sent = slot.reminders || {};
-  return leadsFor(slot)
+  return leadsFor(slot, signup)
       .filter(({key, lead}) =>
         ahead <= lead && ahead > lead - WINDOW && sent[key] !== start)
       .map(({key}) => key);
@@ -210,7 +232,7 @@ function preferEnglish(english, marathi) {
  * @return {Object} An FCM message for the slot's topic.
  */
 function buildReminderMessage({kind, signupId, slotId, slot, signup}) {
-  const phrase = REMINDERS.find((reminder) => reminder.key === kind).phrase;
+  const phrase = ALL_REMINDERS.find((reminder) => reminder.key === kind).phrase;
   const signupName = oneLine(
       preferEnglish(signup.titleEn, signup.titleMr), MAX_NAME_LENGTH) ||
       "your sign-up";

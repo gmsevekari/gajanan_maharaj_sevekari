@@ -587,7 +587,7 @@ describe("Sign-up reminders", () => {
       expect(summary.sent).to.equal(1);
     });
 
-    it("looks only at slots starting within the next 24 hours", async () => {
+    it("looks at slots starting within the next 14 days", async () => {
       const db = fakeDb({signups: {}, slots: {}});
 
       await run(db, okMessaging());
@@ -595,8 +595,47 @@ describe("Sign-up reminders", () => {
       expect(db.queries).to.have.length(1);
       expect(db.queries[0].wheres).to.deep.equal([
         ["startAt", ">", NOW],
-        ["startAt", "<=", NOW + 24 * HOUR],
+        ["startAt", "<=", NOW + 14 * 24 * HOUR],
       ]);
+    });
+
+    it("sends 2-week and 3-day reminders for Prasad slots (not 24h/1h)", () => {
+      const DAY = 24 * HOUR;
+      const prasadSlot = (fromNow) => slot(fromNow, {seva: "prasad_1"});
+      expect(reminders.dueReminders({slot: prasadSlot(14 * DAY), now: NOW}))
+          .to.deep.equal(["twoWeeks"]);
+      expect(reminders.dueReminders({slot: prasadSlot(3 * DAY), now: NOW}))
+          .to.deep.equal(["threeDays"]);
+      expect(reminders.dueReminders({slot: prasadSlot(DAY), now: NOW}))
+          .to.deep.equal([]);
+      expect(reminders.dueReminders({slot: prasadSlot(HOUR), now: NOW}))
+          .to.deep.equal([]);
+
+      const msg2w = reminders.buildReminderMessage({
+        kind: "twoWeeks",
+        signupId: "p1",
+        slotId: "s1",
+        slot: prasadSlot(14 * DAY),
+        signup: {
+          titleEn: "Weekly Sunday Prasad",
+          groupId: "gajanan_maharaj_seattle",
+          type: "prasad",
+        },
+      });
+      expect(msg2w.notification.title).to.contain("is in 2 weeks");
+
+      const msg3d = reminders.buildReminderMessage({
+        kind: "threeDays",
+        signupId: "p1",
+        slotId: "s1",
+        slot: prasadSlot(3 * DAY),
+        signup: {
+          titleEn: "Weekly Sunday Prasad",
+          groupId: "gajanan_maharaj_seattle",
+          type: "prasad",
+        },
+      });
+      expect(msg3d.notification.title).to.contain("is in 3 days");
     });
 
     it("ignores a slot that has already started", async () => {
