@@ -24,12 +24,14 @@ class GenerateSundaysDialog extends StatefulWidget {
   final List<SignupSlot> existingSlots;
   final Map<String, String> existingBlockedSundays;
   final String timezone;
+  final bool isPrasad;
 
   const GenerateSundaysDialog({
     super.key,
     required this.existingSlots,
     this.existingBlockedSundays = const {},
     this.timezone = EventTimezone.pacific,
+    this.isPrasad = false,
   });
 
   @override
@@ -52,6 +54,9 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
   void initState() {
     super.initState();
     _blockedSundays = Map<String, String>.from(widget.existingBlockedSundays);
+    if (widget.isPrasad) {
+      _endMonth = 12;
+    }
   }
 
   @override
@@ -85,6 +90,17 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
   }
 
   List<SignupSlot> _previewSlots() {
+    if (widget.isPrasad) {
+      return SponsorshipSlotGenerator.generatePrasadSundays(
+        startYear: _startYear,
+        startMonth: _startMonth,
+        endYear: _endYear,
+        endMonth: _endMonth,
+        timezone: widget.timezone,
+        skipDates: _blockedSundays.keys.toSet(),
+        existingSlots: widget.existingSlots,
+      );
+    }
     final vastraAmt = double.tryParse(_vastraPriceController.text.trim()) ?? 0;
     final haarAmt = double.tryParse(_haarPriceController.text.trim()) ?? 0;
     return SponsorshipSlotGenerator.generateSundays(
@@ -201,61 +217,63 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: CheckboxListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.sponsorshipVastraShort),
-                      value: _includeVastra,
-                      onChanged: (v) =>
-                          setState(() => _includeVastra = v ?? false),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 96,
-                    child: TextField(
-                      controller: _vastraPriceController,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        prefixText: '\$',
-                        isDense: true,
-                        border: OutlineInputBorder(),
+              if (!widget.isPrasad) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.sponsorshipVastraShort),
+                        value: _includeVastra,
+                        onChanged: (v) =>
+                            setState(() => _includeVastra = v ?? false),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: CheckboxListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.sponsorshipHaarShort),
-                      value: _includeHaar,
-                      onChanged: (v) =>
-                          setState(() => _includeHaar = v ?? false),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 96,
-                    child: TextField(
-                      controller: _haarPriceController,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        prefixText: '\$',
-                        isDense: true,
-                        border: OutlineInputBorder(),
+                    SizedBox(
+                      width: 96,
+                      child: TextField(
+                        controller: _vastraPriceController,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          prefixText: '\$',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.sponsorshipHaarShort),
+                        value: _includeHaar,
+                        onChanged: (v) =>
+                            setState(() => _includeHaar = v ?? false),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 96,
+                      child: TextField(
+                        controller: _haarPriceController,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          prefixText: '\$',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               Text(
                 l10n.sponsorshipSkipDatesHint,

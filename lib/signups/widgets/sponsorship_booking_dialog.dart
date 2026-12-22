@@ -18,13 +18,13 @@ class SponsorshipBookingResult {
   final String name;
   final String gotra;
   final String email;
-  final SignupPaymentMethod paymentMethod;
+  final SignupPaymentMethod? paymentMethod;
 
   const SponsorshipBookingResult({
     required this.name,
     required this.gotra,
     required this.email,
-    required this.paymentMethod,
+    this.paymentMethod,
   });
 }
 
@@ -97,7 +97,7 @@ class _SponsorshipBookingDialogState extends State<SponsorshipBookingDialog> {
   Future<void> _submit() async {
     if (_isLoading) return;
     final l10n = AppLocalizations.of(context)!;
-    if (_paymentMethod == null) {
+    if (widget.signup.isSponsorship && _paymentMethod == null) {
       setState(() => _errorText = l10n.sponsorshipPaymentMethodRequired);
       return;
     }
@@ -157,7 +157,7 @@ class _SponsorshipBookingDialogState extends State<SponsorshipBookingDialog> {
             name: _nameController.text.trim(),
             gotra: _gotraController.text.trim(),
             email: _emailController.text.trim(),
-            paymentMethod: _paymentMethod!,
+            paymentMethod: _paymentMethod,
           ),
         );
         return;
@@ -167,6 +167,7 @@ class _SponsorshipBookingDialogState extends State<SponsorshipBookingDialog> {
         _errorText = switch (result['status']) {
           'SLOT_FULL' => l10n.signupSlotFullError,
           'SLOT_PAST' => l10n.sponsorshipSlotPastError,
+          'FESTIVAL_BLOCKED' => 'This Sunday is blocked for a Special Event.',
           'MONTH_LIMIT_REACHED' => l10n.sponsorshipMonthLimitError,
           'INVALID_JOIN_CODE' => l10n.invalidJoinCode,
           'SIGNUP_CLOSED' => l10n.sponsorshipClosedError,
@@ -240,42 +241,44 @@ class _SponsorshipBookingDialogState extends State<SponsorshipBookingDialog> {
                   return isValidEmail(v) ? null : l10n.invalidEmail;
                 },
               ),
-              const SizedBox(height: 12),
-              Text(
-                '${l10n.sponsorshipPaymentMethodHeading} *',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+              if (widget.signup.isSponsorship) ...[
+                const SizedBox(height: 12),
+                Text(
+                  '${l10n.sponsorshipPaymentMethodHeading} *',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              RadioGroup<SignupPaymentMethod>(
-                groupValue: _paymentMethod,
-                onChanged: (v) => setState(() {
-                  _paymentMethod = v;
-                  _errorText = null;
-                }),
-                child: Column(
-                  children: [
-                    RadioListTile<SignupPaymentMethod>(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: SignupPaymentMethod.zelle,
-                      title: Text(l10n.sponsorshipPaymentZelle),
-                    ),
-                    RadioListTile<SignupPaymentMethod>(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: SignupPaymentMethod.cash,
-                      title: Text(l10n.sponsorshipPaymentCash),
-                    ),
-                    RadioListTile<SignupPaymentMethod>(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: SignupPaymentMethod.alreadyPaid,
-                      title: Text(l10n.sponsorshipPaymentAlreadyPaid),
-                    ),
-                  ],
+                RadioGroup<SignupPaymentMethod>(
+                  groupValue: _paymentMethod,
+                  onChanged: (v) => setState(() {
+                    _paymentMethod = v;
+                    _errorText = null;
+                  }),
+                  child: Column(
+                    children: [
+                      RadioListTile<SignupPaymentMethod>(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: SignupPaymentMethod.zelle,
+                        title: Text(l10n.sponsorshipPaymentZelle),
+                      ),
+                      RadioListTile<SignupPaymentMethod>(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: SignupPaymentMethod.cash,
+                        title: Text(l10n.sponsorshipPaymentCash),
+                      ),
+                      RadioListTile<SignupPaymentMethod>(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: SignupPaymentMethod.alreadyPaid,
+                        title: Text(l10n.sponsorshipPaymentAlreadyPaid),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 8),
               TextFormField(
                 controller: _noteController,

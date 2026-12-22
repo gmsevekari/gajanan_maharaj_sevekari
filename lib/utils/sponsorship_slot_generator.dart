@@ -11,6 +11,118 @@ class SponsorshipSlotGenerator {
   static const String sevaVastra = 'vastra';
   static const String sevaHaar = 'haar';
 
+  static const List<String> _marathiDigits = [
+    '०',
+    '१',
+    '२',
+    '३',
+    '४',
+    '५',
+    '६',
+    '७',
+    '८',
+    '९',
+  ];
+
+  static String _toMarathiNum(int n) =>
+      n.toString().split('').map((c) => _marathiDigits[int.parse(c)]).join();
+
+  /// Generates weekly Sunday Prasad slots (`slotsPerSunday` slots per Sunday,
+  /// default 3) between `[startYear, startMonth]` and `[endYear, endMonth]`
+  /// inclusive, skipping dates in [skipDates] and avoiding duplicates.
+  static List<SignupSlot> generatePrasadSundays({
+    required int startYear,
+    required int startMonth,
+    required int endYear,
+    required int endMonth,
+    int slotsPerSunday = 3,
+    int startHour = 10,
+    int startMinute = 0,
+    int endHour = 13,
+    int endMinute = 0,
+    String timezone = EventTimezone.pacific,
+    Set<String> skipDates = const {},
+    List<SignupSlot> existingSlots = const [],
+    DateTime? now,
+  }) {
+    final createdAt = now ?? DateTime.now();
+    final existingKeys = <String>{};
+    var nextSortOrder = 0;
+
+    for (final slot in existingSlots) {
+      if (slot.sortOrder >= nextSortOrder) {
+        nextSortOrder = slot.sortOrder + 1;
+      }
+      final dateKey = slotDateKey(slot);
+      if (dateKey != null && slot.seva != null) {
+        existingKeys.add('${dateKey}_${slot.seva}');
+      }
+    }
+
+    final result = <SignupSlot>[];
+    var year = startYear;
+    var month = startMonth;
+
+    while (year < endYear || (year == endYear && month <= endMonth)) {
+      var day = 1;
+      while (true) {
+        final probe = DateTime.utc(year, month, day);
+        if (probe.month != month) break;
+
+        if (probe.weekday == DateTime.sunday) {
+          final dateKey = formatDateKey(year, month, day);
+          if (!skipDates.contains(dateKey)) {
+            final startAt = wallClockToUtc(
+              year: year,
+              month: month,
+              day: day,
+              hour: startHour,
+              minute: startMinute,
+              timezone: timezone,
+            );
+            final endAt = wallClockToUtc(
+              year: year,
+              month: month,
+              day: day,
+              hour: endHour,
+              minute: endMinute,
+              timezone: timezone,
+            );
+
+            for (var i = 1; i <= slotsPerSunday; i++) {
+              final sevaKey = 'prasad_$i';
+              if (!existingKeys.contains('${dateKey}_$sevaKey')) {
+                result.add(
+                  SignupSlot(
+                    labelEn: 'Prasad Slot $i',
+                    labelMr: 'प्रसाद स्लॉट ${_toMarathiNum(i)}',
+                    startAt: startAt,
+                    endAt: endAt,
+                    timezone: timezone,
+                    capacity: 1,
+                    sortOrder: nextSortOrder++,
+                    createdAt: createdAt,
+                    seva: sevaKey,
+                  ),
+                );
+                existingKeys.add('${dateKey}_$sevaKey');
+              }
+            }
+          }
+        }
+        day++;
+      }
+
+      month++;
+      if (month > 12) {
+        month = 1;
+        year++;
+      }
+    }
+
+    return result;
+  }
+
   static String formatDateKey(int year, int month, int day) {
     final y = year.toString().padLeft(4, '0');
     final m = month.toString().padLeft(2, '0');

@@ -497,6 +497,22 @@ mixin _SignupServiceEntries {
         );
   }
 
+  /// Atomically moves an entry to another available slot via the
+  /// `rescheduleEntry` Cloud Function.
+  Future<Map<String, dynamic>> rescheduleEntryViaFunction({
+    required String signupId,
+    required String entryId,
+    required String newSlotId,
+  }) async {
+    final callable = _functions.httpsCallable('rescheduleEntry');
+    final response = await callable.call<dynamic>({
+      'signupId': signupId,
+      'entryId': entryId,
+      'newSlotId': newSlotId,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   /// Streams entries belonging to the current devotee on [signupId], combining
   /// anonymous-Auth [ownerUid] entries with legacy [deviceId] entries without
   /// duplicates.

@@ -275,8 +275,8 @@ async function bookSlotsHandler({
   if (typeof signupId !== "string" || !signupId || signupId.includes("/")) {
     throw new HttpsError("invalid-argument", "Invalid signupId.");
   }
-  if (!Array.isArray(slotIds) || slotIds.length < 1 || slotIds.length > 2) {
-    throw new HttpsError("invalid-argument", "Select 1 or 2 slots.");
+  if (!Array.isArray(slotIds) || slotIds.length < 1 || slotIds.length > 3) {
+    throw new HttpsError("invalid-argument", "Select 1 to 3 slots.");
   }
   const uniqueSlotIds = [...new Set(slotIds)];
   const cleanName = typeof name === "string" ? name.trim() : "";
@@ -346,10 +346,11 @@ async function bookSlotsHandler({
       allSlotDocs = allSlotsSnap.docs;
     }
 
-    // Read live special events from `events` collection for sponsorship
-    // sign-ups so blocked Sundays always stay in sync with the Events calendar.
+    // Read live special events from `events` collection for sponsorship and
+    // prasad sign-ups so blocked Sundays always stay in sync with Events.
     let blockedSundays = {};
-    if (signup.type === "sponsorship" && signup.groupId) {
+    if ((signup.type === "sponsorship" || signup.type === "prasad") &&
+        signup.groupId) {
       const eventsSnap = await tx.get(
           db.collection("events").where("groupId", "==", signup.groupId),
       );
@@ -1009,6 +1010,108 @@ exports.onSignupEmailEvent = onDocumentCreated(
     },
 );
 
+/**
+ * Callable: atomically move an existing entry to a different open slot on the
+ * same sign-up (e.g. changing a Prasad Sunday date if another date is open).
+ */
+async function rescheduleEntryHandler({
+  db = admin.firestore(),
+  auth,
+  data,
+  now = new Date(),
+}) {
+  if (!auth || !auth.uid) {
+    throw new HttpsError("unauthenticated", "Authentication required.");
+  }
+  const {signupId, entryId, newSlotId} = data || {};
+  if (typeof signupId !== "string" || !signupId || signupId.includes("/") ||
+      typeof entryId !== "string" || !entryId || entryId.includes("/") ||
+      typeof newSlotId !== "string" || !newSlotId || newSlotId.includes("/")) {
+    throw new HttpsError("invalid-argument", "Invalid arguments.");
+  }
+
+  const callerIsAdmin = await isCallerAdmin(db, auth);
+  const signupRef = db.collection("signups").doc(signupId);
+  const entryRef = signupRef.collection("entries").doc(entryId);
+  const slotsCol = signupRef.collection("slots");
+
+  const result = await db.runTransaction(async (tx) => {
+    const signupSnap = await tx.get(signupRef);
+    if (!signupSnap.exists) return {status: "NOT_FOUND"};
+    const signup = signupSnap.data() || {};
+
+    if (signup.status !== "published" &&
+        signup.status !== "published_sponsorship") {
+      return {status: "SIGNUP_CLOSED"};
+    }
+
+    const entrySnap = await tx.get(entryRef);
+    if (!entrySnap.exists) return {status: "NOT_FOUND"};
+    const entry = entrySnap.data() || {};
+
+    if (!callerIsAdmin && entry.ownerUid !== auth.uid) {
+      throw new HttpsError("permission-denied", "Not authorized.");
+    }
+    if (entry.slotId === newSlotId) {
+      return {status: "SUCCESS", slotId: newSlotId};
+    }
+
+    const oldSlotRef = slotsCol.doc(entry.slotId);
+    const newSlotRef = slotsCol.doc(newSlotId);
+    const oldSlotSnap = await tx.get(oldSlotRef);
+    const newSlotSnap = await tx.get(newSlotRef);
+    if (!newSlotSnap.exists) return {status: "NOT_FOUND"};
+
+    const oldSlot = oldSlotSnap.exists ? (oldSlotSnap.data() || {}) : null;
+    const newSlot = newSlotSnap.data() || {};
+
+    if (!callerIsAdmin && oldSlot && oldSlot.endAt &&
+        typeof oldSlot.endAt.toDate === "function" &&
+        oldSlot.endAt.toDate() < now) {
+      return {status: "SLOT_PAST"};
+    }
+    if (newSlot.endAt && typeof newSlot.endAt.toDate === "function" &&
+        newSlot.endAt.toDate() < now) {
+      return {status: "SLOT_PAST"};
+    }
+    if ((newSlot.claimedCount || 0) >= (newSlot.capacity || 0)) {
+      return {status: "SLOT_FULL"};
+    }
+
+    if ((signup.type === "sponsorship" || signup.type === "prasad") &&
+        signup.groupId) {
+      const eventsSnap = await tx.get(
+          db.collection("events").where("groupId", "==", signup.groupId),
+      );
+      const zone = newSlot.timezone || "America/Los_Angeles";
+      const blocked = blockedSundaysFromEventDocs(eventsSnap.docs, zone);
+      const dateKey = slotDateKey(newSlot);
+      if (dateKey && blocked[dateKey]) {
+        return {status: "FESTIVAL_BLOCKED"};
+      }
+    }
+
+    // All reads done — perform atomic move.
+    if (oldSlotSnap.exists) {
+      const prev = Math.max(0, (oldSlot.claimedCount || 0) - 1);
+      tx.update(oldSlotRef, {claimedCount: prev});
+    }
+    tx.update(newSlotRef, {claimedCount: (newSlot.claimedCount || 0) + 1});
+    tx.update(entryRef, {
+      slotId: newSlotId,
+      updatedAt: admin.firestore.Timestamp.fromDate(now),
+    });
+
+    return {status: "SUCCESS", slotId: newSlotId};
+  });
+
+  return result;
+}
+
+exports.rescheduleEntry = onCall({maxInstances: MAX_INSTANCES}, (request) =>
+  rescheduleEntryHandler({auth: request.auth, data: request.data}),
+);
+
 exports.escapeHtml = escapeHtml;
 exports.stripHeaderNewlines = stripHeaderNewlines;
 exports.escapeIcsText = escapeIcsText;
@@ -1016,5 +1119,6 @@ exports.isValidSingleEmail = isValidSingleEmail;
 exports.buildCalendarIcs = buildCalendarIcs;
 exports.blockedSundaysFromEventDocs = blockedSundaysFromEventDocs;
 exports.bookSlotsHandler = bookSlotsHandler;
+exports.rescheduleEntryHandler = rescheduleEntryHandler;
 exports.cancelEntryHandler = cancelEntryHandler;
 exports.updateMyEntryHandler = updateMyEntryHandler;

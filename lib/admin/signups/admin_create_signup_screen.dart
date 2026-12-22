@@ -248,11 +248,50 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
     });
   }
 
+  Future<void> _applyPrasadTemplate() async {
+    Map<String, String> specialEventSundays = const {};
+    final groupId = widget.adminUser.groupId;
+    if (groupId != null && groupId.isNotEmpty) {
+      try {
+        specialEventSundays = await _service.fetchSpecialEventBlockedSundays(
+          groupId,
+        );
+      } catch (e) {
+        debugPrint('Failed to load special events for prasad template: $e');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _signupType = SignupType.prasad;
+      _askGotra = false;
+      if (_titleEnController.text.trim().isEmpty) {
+        _titleEnController.text = 'Weekly Sunday Prasad';
+      }
+      if (_titleMrController.text.trim().isEmpty) {
+        _titleMrController.text = 'साप्ताहिक रविवार प्रसाद';
+      }
+      if (_descEnController.text.trim().isEmpty) {
+        _descEnController.text =
+            'Sign up to bring Sunday Prasad (3 slots per Sunday; you may claim '
+            '1, 2, or all 3 slots). Special event Sundays are excluded.';
+      }
+      if (_descMrController.text.trim().isEmpty) {
+        _descMrController.text =
+            'रविवारच्या प्रसादासाठी नावनोंदणी करा (प्रत्येक रविवारी ३ स्लॉट; '
+            'तुम्ही १, २ किंवा तिन्ही स्लॉट घेऊ शकता). विशेष उत्सवाचे रविवार वगळले आहेत.';
+      }
+      _blockedSundays = Map<String, String>.from(specialEventSundays);
+      _useTemplateSundays = true;
+      _slotsError = null;
+    });
+  }
+
   Future<void> _submit() async {
     final localizations = lookupAppLocalizations(const Locale('en'));
     final formValid = _formKey.currentState!.validate();
     final isSponsorship = _signupType == SignupType.sponsorship;
-    final hasSlots = _slots.isNotEmpty || isSponsorship;
+    final isPrasad = _signupType == SignupType.prasad;
+    final hasSlots = _slots.isNotEmpty || isSponsorship || isPrasad;
 
     setState(() {
       _slotsError = hasSlots ? null : localizations.signupSlotsRequiredError;
@@ -284,6 +323,16 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
               startMonth: 1,
               endYear: 2027,
               endMonth: 2,
+              skipDates: _blockedSundays.keys.toSet(),
+              timezone: defaultTimezoneFor(context, groupId),
+              now: now,
+            )
+          : (isPrasad && _useTemplateSundays)
+          ? SponsorshipSlotGenerator.generatePrasadSundays(
+              startYear: 2027,
+              startMonth: 1,
+              endYear: 2027,
+              endMonth: 12,
               skipDates: _blockedSundays.keys.toSet(),
               timezone: defaultTimezoneFor(context, groupId),
               now: now,
@@ -528,20 +577,49 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
                       },
                     ),
                     const SizedBox(height: 8),
-                    SwitchListTile(
-                      key: const Key('sponsorshipTypeSwitch'),
-                      contentPadding: EdgeInsets.zero,
-                      value: _signupType == SignupType.sponsorship,
-                      title: Text(localizations.sponsorshipTypeToggleLabel),
-                      onChanged: (value) {
+                    SegmentedButton<SignupType>(
+                      key: const Key('signupTypeSelector'),
+                      segments: const [
+                        ButtonSegment<SignupType>(
+                          value: SignupType.standard,
+                          label: Text('Regular'),
+                        ),
+                        ButtonSegment<SignupType>(
+                          value: SignupType.sponsorship,
+                          label: Text('Sponsorship'),
+                        ),
+                        ButtonSegment<SignupType>(
+                          value: SignupType.prasad,
+                          label: Text('Prasad'),
+                        ),
+                      ],
+                      selected: {_signupType},
+                      onSelectionChanged: (selection) {
+                        final picked = selection.first;
                         setState(() {
-                          _signupType = value
-                              ? SignupType.sponsorship
-                              : SignupType.standard;
-                          if (value) _askGotra = true;
+                          _signupType = picked;
+                          if (picked == SignupType.sponsorship) {
+                            _askGotra = true;
+                          } else {
+                            _askGotra = false;
+                          }
                         });
                       },
                     ),
+                    if (_signupType == SignupType.prasad) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          key: const Key('applyPrasadTemplateButton'),
+                          icon: const Icon(Icons.auto_fix_high, size: 18),
+                          label: const Text(
+                            'Fill Weekly Prasad Template (2027)',
+                          ),
+                          onPressed: _applyPrasadTemplate,
+                        ),
+                      ),
+                    ],
                     if (_signupType == SignupType.sponsorship) ...[
                       const SizedBox(height: 4),
                       Align(

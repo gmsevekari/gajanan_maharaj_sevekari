@@ -132,6 +132,7 @@ class _AdminSignupSlotsScreenState extends State<AdminSignupSlotsScreen>
         existingSlots: existingSlots,
         existingBlockedSundays: specialEventSundays,
         timezone: timezone,
+        isPrasad: widget.signup.isPrasad,
       ),
     );
     if (result == null || result.slots.isEmpty || !mounted) return;
@@ -252,7 +253,7 @@ class _AdminSignupSlotsScreenState extends State<AdminSignupSlotsScreen>
           // slot's place in the order comes from the slots on screen.
           floatingActionButton: loading || snapshot.hasError
               ? null
-              : widget.signup.isSponsorship
+              : widget.signup.isSundaySchedule
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,

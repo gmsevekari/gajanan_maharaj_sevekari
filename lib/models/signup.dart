@@ -19,17 +19,28 @@ enum SignupStatus {
   }
 }
 
-/// Kind of [Signup]: an ordinary slot sign-up or a weekly sponsorship sign-up.
+/// Kind of [Signup]: an ordinary slot sign-up, a weekly sponsorship sign-up,
+/// or a weekly Sunday Prasad sign-up.
 enum SignupType {
   standard,
-  sponsorship;
+  sponsorship,
+  prasad;
 
   /// Firestore wire value stored in the `type` field of every signup document.
-  String get wireValue =>
-      this == SignupType.sponsorship ? 'sponsorship' : 'Regular-signup';
+  String get wireValue {
+    switch (this) {
+      case SignupType.sponsorship:
+        return 'sponsorship';
+      case SignupType.prasad:
+        return 'prasad';
+      case SignupType.standard:
+        return 'Regular-signup';
+    }
+  }
 
   static SignupType fromValue(String? value) {
     if (value == 'sponsorship') return SignupType.sponsorship;
+    if (value == 'prasad') return SignupType.prasad;
     return SignupType.standard;
   }
 }
@@ -167,6 +178,8 @@ class Signup {
   final Map<String, String> blockedSundays;
 
   bool get isSponsorship => type == SignupType.sponsorship;
+  bool get isPrasad => type == SignupType.prasad;
+  bool get isSundaySchedule => isSponsorship || isPrasad;
 
   const Signup({
     this.id,

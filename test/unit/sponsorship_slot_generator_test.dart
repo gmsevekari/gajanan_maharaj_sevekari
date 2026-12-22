@@ -115,5 +115,45 @@ void main() {
         '2027-05-09': 'Akshay Tritiya Celebration',
       });
     });
+
+    test('generatePrasadSundays creates 3 slots per non-blocked Sunday for 2027', () {
+      const skip2027 = {
+        '2027-02-28',
+        '2027-04-11',
+        '2027-05-09',
+        '2027-07-11',
+        '2027-09-12',
+        '2027-10-03',
+        '2027-10-24',
+        '2027-11-14',
+        '2027-12-12',
+      };
+      final slots = SponsorshipSlotGenerator.generatePrasadSundays(
+        startYear: 2027,
+        startMonth: 1,
+        endYear: 2027,
+        endMonth: 12,
+        skipDates: skip2027,
+      );
+      // 52 Sundays in 2027 - 9 special event Sundays = 43 * 3 = 129 slots.
+      expect(slots.length, 129);
+      expect(slots.first.seva, 'prasad_1');
+      expect(slots.first.labelEn, 'Prasad Slot 1');
+      expect(slots.first.capacity, 1);
+      expect(
+        slots.any((s) => skip2027.contains(SponsorshipSlotGenerator.slotDateKey(s))),
+        isFalse,
+      );
+      // Re-running creates zero duplicates.
+      final rerun = SponsorshipSlotGenerator.generatePrasadSundays(
+        startYear: 2027,
+        startMonth: 1,
+        endYear: 2027,
+        endMonth: 12,
+        skipDates: skip2027,
+        existingSlots: slots,
+      );
+      expect(rerun, isEmpty);
+    });
   });
 }

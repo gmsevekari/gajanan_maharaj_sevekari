@@ -115,7 +115,8 @@ class _SponsorshipSundayListState extends State<SponsorshipSundayList> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (vastraPrice != null || haarPrice != null)
+              if (!widget.signup.isPrasad &&
+                  (vastraPrice != null || haarPrice != null))
                 _buildPriceSummaryCard(theme, l10n, vastraPrice, haarPrice),
               for (final monthKey in sortedMonths) ...[
                 _buildMonthCard(
@@ -144,9 +145,12 @@ class _SponsorshipSundayListState extends State<SponsorshipSundayList> {
                 children: [
                   Expanded(
                     child: Text(
-                      l10n.sponsorshipTotalAmountLabel(
-                        _formatAmount(selectedTotal),
-                      ),
+                      widget.signup.isPrasad
+                          ? '${selectedSlots.length} '
+                                '${selectedSlots.length == 1 ? 'slot' : 'slots'} selected'
+                          : l10n.sponsorshipTotalAmountLabel(
+                              _formatAmount(selectedTotal),
+                            ),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: theme.colorScheme.primary,
@@ -347,6 +351,8 @@ class _SponsorshipSundayListState extends State<SponsorshipSundayList> {
         ? l10n.sponsorshipVastraShort
         : slot.seva == SponsorshipSlotGenerator.sevaHaar
         ? l10n.sponsorshipHaarShort
+        : (slot.seva != null && slot.seva!.startsWith('prasad_'))
+        ? 'Slot ${slot.seva!.substring('prasad_'.length)}'
         : slot.labelEn;
     final pricePart = slot.suggestedAmount != null
         ? ' (\$${_formatAmount(slot.suggestedAmount!)})'

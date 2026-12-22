@@ -33,6 +33,7 @@ exports.claimSignupEntries = signups.claimSignupEntries;
 exports.updateSignupStatuses = signups.updateSignupStatuses;
 exports.bookSlots = sponsorship.bookSlots;
 exports.cancelEntry = sponsorship.cancelEntry;
+exports.rescheduleEntry = sponsorship.rescheduleEntry;
 exports.updateMyEntry = sponsorship.updateMyEntry;
 exports.recoverEntries = sponsorship.recoverEntries;
 exports.onSignupEmailEvent = sponsorship.onSignupEmailEvent;

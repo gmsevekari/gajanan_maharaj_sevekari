@@ -22,6 +22,7 @@ class MySignupsSection extends StatelessWidget {
   final List<SignupSlot> slots;
   final void Function(SignupEntry entry)? onCancelEntry;
   final void Function(SignupEntry entry)? onEditEntry;
+  final void Function(SignupEntry entry)? onChangeDateEntry;
   final void Function(SignupEntry entry, SignupSlot? slot)? onTapEntry;
   final String emptyMessage;
 
@@ -32,6 +33,7 @@ class MySignupsSection extends StatelessWidget {
     required this.emptyMessage,
     this.onCancelEntry,
     this.onEditEntry,
+    this.onChangeDateEntry,
     this.onTapEntry,
   });
 
@@ -41,7 +43,10 @@ class MySignupsSection extends StatelessWidget {
     final theme = Theme.of(context);
     final isMarathi = contentIsMarathi(context);
 
-    final hasActions = onEditEntry != null || onCancelEntry != null;
+    final hasActions =
+        onEditEntry != null ||
+        onChangeDateEntry != null ||
+        onCancelEntry != null;
     final detailStyle = theme.textTheme.bodySmall?.copyWith(
       color: theme.appColors.secondaryText,
     );
@@ -128,6 +133,11 @@ class MySignupsSection extends StatelessWidget {
                       child: Wrap(
                         alignment: WrapAlignment.end,
                         children: [
+                          if (onChangeDateEntry != null)
+                            TextButton(
+                              onPressed: () => onChangeDateEntry!(entry),
+                              child: const Text('Change Date'),
+                            ),
                           if (onEditEntry != null)
                             TextButton(
                               onPressed: () => onEditEntry!(entry),

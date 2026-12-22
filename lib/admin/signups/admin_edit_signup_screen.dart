@@ -76,7 +76,7 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
       text: existingMax != null ? '$existingMax' : '',
     );
     _requiresJoinCode = signup.requiresJoinCode;
-    if (signup.isSponsorship) {
+    if (signup.isSundaySchedule) {
       _specialEventSundaysStream = _service.watchSpecialEventBlockedSundays(
         signup.groupId,
       );
@@ -289,7 +289,8 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
                   title: Text(l10n.signupRequiresJoinCodeLabel),
                   onChanged: _saving ? null : _setRequiresJoinCode,
                 ),
-                if (widget.signup.isSponsorship) ..._buildSponsorshipSection(l10n),
+                if (widget.signup.isSundaySchedule)
+                  ..._buildSponsorshipSection(l10n),
                 const SizedBox(height: 16),
                 if (_errorText != null) _buildError(context),
                 _buildSaveButton(context, l10n),
@@ -316,21 +317,23 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
     final theme = Theme.of(context);
     return [
       const Divider(height: 28),
-      _field('zellePayeeField', _zellePayee, l10n.sponsorshipZellePayeeField),
-      _field('zelleIdField', _zelleId, l10n.sponsorshipZelleIdField),
-      _field('zelleUrlField', _zelleUrl, l10n.sponsorshipZelleUrlField),
-      _field(
-        'maxVastraField',
-        _maxVastra,
-        l10n.sponsorshipMaxVastraPerMonthField,
-        validator: (v) {
-          if (v == null || v.trim().isEmpty) return null;
-          final n = int.tryParse(v.trim());
-          return (n == null || n <= 0)
-              ? l10n.sponsorshipPositiveNumberError
-              : null;
-        },
-      ),
+      if (widget.signup.isSponsorship) ...[
+        _field('zellePayeeField', _zellePayee, l10n.sponsorshipZellePayeeField),
+        _field('zelleIdField', _zelleId, l10n.sponsorshipZelleIdField),
+        _field('zelleUrlField', _zelleUrl, l10n.sponsorshipZelleUrlField),
+        _field(
+          'maxVastraField',
+          _maxVastra,
+          l10n.sponsorshipMaxVastraPerMonthField,
+          validator: (v) {
+            if (v == null || v.trim().isEmpty) return null;
+            final n = int.tryParse(v.trim());
+            return (n == null || n <= 0)
+                ? l10n.sponsorshipPositiveNumberError
+                : null;
+          },
+        ),
+      ],
       const SizedBox(height: 8),
       Text(
         'Blocked Festival Sundays (from Special Events)',

@@ -17,10 +17,13 @@ import 'package:gajanan_maharaj_sevekari/signups/widgets/my_signups_section.dart
 import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_entry_edit_dialog.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/signup_mobile_app_notice.dart';
 import 'package:gajanan_maharaj_sevekari/signups/widgets/sponsorship_payment_sheet.dart';
+import 'package:gajanan_maharaj_sevekari/utils/event_timezone.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
+import 'package:gajanan_maharaj_sevekari/utils/sponsorship_slot_generator.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/phone_number_field.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/themed_icon.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/english_only.dart';
+import 'package:intl/intl.dart';
 
 /// The devotee's own claimed entries on a sign-up signup, reached from
 /// [SignupDetailScreen]'s "My Sign Ups" card. Splits entries into
@@ -267,6 +270,115 @@ class _MySignupsScreenState extends State<MySignupsScreen>
     );
   }
 
+  Future<void> _changeEntryDate(
+    SignupEntry entry,
+    List<SignupSlot> allSlots,
+    AppLocalizations l10n,
+  ) async {
+    final now = DateTime.now();
+    Map<String, String> blocked = const {};
+    final groupId = widget.signup?.groupId ?? widget.groupId;
+    if (groupId != null && groupId.isNotEmpty) {
+      try {
+        blocked = await _service.fetchSpecialEventBlockedSundays(groupId);
+      } catch (e) {
+        debugPrint('MySignupsScreen._changeEntryDate events fetch failed: $e');
+      }
+    }
+    if (!mounted) return;
+
+    // Pick one open slot per available upcoming Sunday (excluding blocked dates
+    // and the slot currently held by this entry).
+    final availableByDate = <String, SignupSlot>{};
+    for (final s in allSlots) {
+      if (s.id == null || s.id == entry.slotId) continue;
+      if (s.isPast(now) || s.claimedCount >= s.capacity) continue;
+      final dateKey = SponsorshipSlotGenerator.slotDateKey(s);
+      if (dateKey != null && blocked.containsKey(dateKey)) continue;
+      final groupKey = dateKey ?? s.id!;
+      availableByDate.putIfAbsent(groupKey, () => s);
+    }
+
+    final sortedKeys = availableByDate.keys.toList()..sort();
+    if (sortedKeys.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('No other available dates found.')),
+        );
+      return;
+    }
+
+    final chosenSlot = await showEnglishDialog<SignupSlot>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Change Date'),
+        content: SizedBox(
+          width: 360,
+          height: 360,
+          child: ListView.builder(
+            itemCount: sortedKeys.length,
+            itemBuilder: (_, i) {
+              final slot = availableByDate[sortedKeys[i]]!;
+              final dateText = slot.startAt != null
+                  ? () {
+                      final w = utcToWallClock(slot.startAt!, slot.timezone);
+                      return DateFormat(
+                        'EEE, MMM d, yyyy',
+                      ).format(DateTime(w.year, w.month, w.day));
+                    }()
+                  : slot.labelEn;
+              return ListTile(
+                dense: true,
+                title: Text(dateText),
+                subtitle: Text(slot.labelEn),
+                onTap: () => Navigator.pop(ctx, slot),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.cancel),
+          ),
+        ],
+      ),
+    );
+    if (chosenSlot == null || !mounted) return;
+
+    try {
+      final res = await _service.rescheduleEntryViaFunction(
+        signupId: widget.signupId,
+        entryId: entry.id!,
+        newSlotId: chosenSlot.id!,
+      );
+      if (!mounted) return;
+      if (res['status'] == 'SUCCESS') {
+        unawaited(_syncReminders());
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Date updated successfully.')),
+          );
+      } else {
+        final msg = switch (res['status']) {
+          'SLOT_FULL' => l10n.signupSlotFullError,
+          'FESTIVAL_BLOCKED' => 'Selected Sunday is blocked for a Special Event.',
+          _ => l10n.signupEntryEditError,
+        };
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.signupEntryEditError)));
+    }
+  }
+
   Future<void> _cancelEntry(SignupEntry entry, AppLocalizations l10n) async {
     try {
       if (entry.ownerUid != null && entry.ownerUid!.isNotEmpty) {
@@ -398,6 +510,11 @@ class _MySignupsScreenState extends State<MySignupsScreen>
                           onCancelEntry: (entry) =>
                               _confirmCancelEntry(entry, l10n),
                           onEditEntry: (entry) => _editEntry(entry, l10n),
+                          onChangeDateEntry:
+                              (widget.signup?.isPrasad ?? false)
+                                  ? (entry) =>
+                                      _changeEntryDate(entry, slots, l10n)
+                                  : null,
                           onTapEntry: onTapEntry,
                           emptyMessage: l10n.signupNoMySignups,
                         ),

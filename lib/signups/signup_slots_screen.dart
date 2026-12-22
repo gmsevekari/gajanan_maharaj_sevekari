@@ -85,7 +85,7 @@ class _SignupSlotsScreenState extends State<SignupSlotsScreen>
         widget.signupService ?? SignupService(firestore: widget.firestore);
     _tabController = TabController(length: 2, vsync: this);
     _slotsStream = _service.getSlots(widget.signupId);
-    _blockedSundaysStream = widget.signup.isSponsorship
+    _blockedSundaysStream = widget.signup.isSundaySchedule
         ? _service.watchSpecialEventBlockedSundays(widget.signup.groupId)
         : null;
     final deviceId = widget.deviceId;
@@ -150,20 +150,26 @@ class _SignupSlotsScreenState extends State<SignupSlotsScreen>
     );
     if (result == null || !mounted) return;
     unawaited(_syncReminders());
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SponsorshipPaymentScreen(
-          signup: widget.signup,
-          slots: selectedSlots,
-          sponsorName: result.name,
-          gotra: result.gotra,
-          email: result.email,
-          paymentMethod: result.paymentMethod,
-          isPostBooking: true,
+    if (widget.signup.isSponsorship && result.paymentMethod != null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SponsorshipPaymentScreen(
+            signup: widget.signup,
+            slots: selectedSlots,
+            sponsorName: result.name,
+            gotra: result.gotra,
+            email: result.email,
+            paymentMethod: result.paymentMethod!,
+            isPostBooking: true,
+          ),
         ),
-      ),
-    );
+      );
+    } else if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.signupClaimSuccess)));
+    }
     if (mounted) {
       unawaited(widget.reminderHint.showIfNeeded(context, l10n));
     }
@@ -238,7 +244,9 @@ class _SignupSlotsScreenState extends State<SignupSlotsScreen>
             physics: const NeverScrollableScrollPhysics(),
             controller: _tabController,
             children: [
-              widget.signup.isSponsorship && !widget.isWeb && upcoming.isNotEmpty
+              widget.signup.isSundaySchedule &&
+                      !widget.isWeb &&
+                      upcoming.isNotEmpty
                   ? StreamBuilder<Map<String, String>>(
                       stream: _blockedSundaysStream,
                       builder: (context, blockedSnapshot) {
