@@ -52,6 +52,38 @@ class _SponsorshipSundayListState extends State<SponsorshipSundayList> {
     return total;
   }
 
+  bool _isSlotClaimable(SignupSlot slot, Map<String, int> maxPerMonth) {
+    if (slot.id == null || slot.claimedCount >= slot.capacity) return false;
+    final dateKey = SponsorshipSlotGenerator.slotDateKey(slot);
+    if (dateKey != null && widget.blockedSundays.containsKey(dateKey)) {
+      return false;
+    }
+    final monthKey = SponsorshipSlotGenerator.slotMonthKey(slot);
+    final seva = slot.seva;
+    if (seva != null &&
+        monthKey != null &&
+        maxPerMonth.containsKey(seva) &&
+        _monthClaimedCount(monthKey, seva) >= maxPerMonth[seva]!) {
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  void didUpdateWidget(covariant SponsorshipSundayList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_selectedSlotIds.isEmpty) return;
+    final maxPerMonth = widget.signup.limits?.maxPerMonth ?? const {};
+    final claimableIds = {
+      for (final s in widget.upcomingSlots)
+        if (_isSlotClaimable(s, maxPerMonth)) s.id!,
+    };
+    _selectedSlotIds.removeWhere((id) => !claimableIds.contains(id));
+    if (_selectedSlotIds.isEmpty) {
+      _selectedDateKey = null;
+    }
+  }
+
   void _toggleSlot(String dateKey, SignupSlot slot) {
     setState(() {
       if (_selectedDateKey != dateKey) {
@@ -88,7 +120,11 @@ class _SponsorshipSundayListState extends State<SponsorshipSundayList> {
 
     final sortedMonths = byMonth.keys.toList()..sort();
     final selectedSlots = widget.upcomingSlots
-        .where((s) => _selectedSlotIds.contains(s.id))
+        .where(
+          (s) =>
+              _selectedSlotIds.contains(s.id) &&
+              _isSlotClaimable(s, maxPerMonth),
+        )
         .toList();
     final selectedTotal = selectedSlots.fold<double>(
       0,
@@ -146,8 +182,9 @@ class _SponsorshipSundayListState extends State<SponsorshipSundayList> {
                   Expanded(
                     child: Text(
                       widget.signup.isPrasad
-                          ? '${selectedSlots.length} '
-                                '${selectedSlots.length == 1 ? 'slot' : 'slots'} selected'
+                          ? l10n.sponsorshipSlotsSelectedCount(
+                              '${selectedSlots.length}',
+                            )
                           : l10n.sponsorshipTotalAmountLabel(
                               _formatAmount(selectedTotal),
                             ),

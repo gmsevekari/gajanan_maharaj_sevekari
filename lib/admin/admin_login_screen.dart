@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:gajanan_maharaj_sevekari/admin/admin_audit_service.dart';
 import 'package:gajanan_maharaj_sevekari/admin/admin_session_service.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
+import 'package:gajanan_maharaj_sevekari/utils/anonymous_auth_service.dart';
 import 'package:gajanan_maharaj_sevekari/utils/routes.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:gajanan_maharaj_sevekari/app_theme.dart';
@@ -75,6 +76,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           // Access denied - email not in allowlist
           await _auth.signOut();
           await GoogleSignIn.instance.signOut();
+          await AnonymousAuthService.ensureSignedIn(auth: _auth);
+          if (!mounted) return;
           setState(() {
             _errorMessage = localizations.accessDeniedNotAuthorized;
           });

@@ -136,7 +136,7 @@ class MySignupsSection extends StatelessWidget {
                           if (onChangeDateEntry != null)
                             TextButton(
                               onPressed: () => onChangeDateEntry!(entry),
-                              child: const Text('Change Date'),
+                              child: Text(l10n.signupChangeDateButton),
                             ),
                           if (onEditEntry != null)
                             TextButton(

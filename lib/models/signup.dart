@@ -349,6 +349,14 @@ class Signup {
   /// end instant has passed. A signup without an [endDate] is never past.
   bool isPast(DateTime now) => endDate != null && endDate!.isBefore(now);
 
+  static bool _stringMapsEqual(Map<String, String> a, Map<String, String> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -373,10 +381,11 @@ class Signup {
           zelle == other.zelle &&
           paymentQrImageUrl == other.paymentQrImageUrl &&
           askGotra == other.askGotra &&
-          limits == other.limits;
+          limits == other.limits &&
+          _stringMapsEqual(blockedSundays, other.blockedSundays);
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     titleEn,
     titleMr,
@@ -397,5 +406,8 @@ class Signup {
     paymentQrImageUrl,
     askGotra,
     limits,
-  );
+    Object.hashAllUnordered(
+      blockedSundays.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+  ]);
 }

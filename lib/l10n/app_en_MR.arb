@@ -932,5 +932,11 @@
   "sponsorshipGeneratePreviewCount": "{count} new slot(s) will be created",
   "sponsorshipGenerateButton": "Generate",
   "sponsorshipGenerateSuccess": "Added {count} Sunday slot(s)",
-  "sponsorshipGenerateError": "Failed to generate Sunday slots. Please try again."
+  "sponsorshipGenerateError": "Failed to generate Sunday slots. Please try again.",
+  "signupChangeDateButton": "Change Date",
+  "signupNoOtherDatesError": "No other available dates found.",
+  "signupDateUpdatedSuccess": "Date updated successfully.",
+  "signupSundayBlockedError": "Selected Sunday is blocked for a Special Event.",
+  "sponsorshipInvalidHttpsUrlError": "Enter a valid https:// URL",
+  "sponsorshipSlotsSelectedCount": "{count} slot(s) selected"
 }

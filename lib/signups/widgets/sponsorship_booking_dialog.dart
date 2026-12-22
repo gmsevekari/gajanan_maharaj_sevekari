@@ -167,14 +167,14 @@ class _SponsorshipBookingDialogState extends State<SponsorshipBookingDialog> {
         _errorText = switch (result['status']) {
           'SLOT_FULL' => l10n.signupSlotFullError,
           'SLOT_PAST' => l10n.sponsorshipSlotPastError,
-          'FESTIVAL_BLOCKED' => 'This Sunday is blocked for a Special Event.',
+          'FESTIVAL_BLOCKED' => l10n.signupSundayBlockedError,
           'MONTH_LIMIT_REACHED' => l10n.sponsorshipMonthLimitError,
           'INVALID_JOIN_CODE' => l10n.invalidJoinCode,
           'SIGNUP_CLOSED' => l10n.sponsorshipClosedError,
           _ => l10n.signupClaimError,
         };
       });
-    } catch (_) {
+    } on Exception catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;

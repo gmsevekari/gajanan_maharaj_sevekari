@@ -89,4 +89,31 @@ describe("sponsorship Cloud Functions helpers", () => {
           "2027-05-09": "Akshay Tritiya Celebration",
         });
       });
+
+  it("validates Firestore document IDs and rejects path traversal", () => {
+    expect(sponsorship.isValidDocId("signup_123")).to.equal(true);
+    expect(sponsorship.isValidDocId("")).to.equal(false);
+    expect(sponsorship.isValidDocId("a/b")).to.equal(false);
+    expect(sponsorship.isValidDocId("a".repeat(129))).to.equal(false);
+    expect(sponsorship.isValidDocId(null)).to.equal(false);
+  });
+
+  it("validates safe HTTPS URLs for Zelle links", () => {
+    expect(sponsorship.isSafeHttpsUrl("https://enroll.zellepay.com/qr"))
+        .to.equal(true);
+    expect(sponsorship.isSafeHttpsUrl("http://example.com")).to.equal(false);
+    expect(sponsorship.isSafeHttpsUrl("javascript:alert(1)")).to.equal(false);
+    expect(sponsorship.isSafeHttpsUrl("tel:+14255551234")).to.equal(false);
+    expect(sponsorship.isSafeHttpsUrl("")).to.equal(false);
+  });
+
+  it("neutralizes spreadsheet formula prefixes in sheet cells", () => {
+    expect(sponsorship.sanitizeSheetCell("=CMD()")).to.equal("'=CMD()");
+    expect(sponsorship.sanitizeSheetCell("+14255551234"))
+        .to.equal("'+14255551234");
+    expect(sponsorship.sanitizeSheetCell("-100")).to.equal("'-100");
+    expect(sponsorship.sanitizeSheetCell("@evil")).to.equal("'@evil");
+    expect(sponsorship.sanitizeSheetCell("Aarav")).to.equal("Aarav");
+    expect(sponsorship.sanitizeSheetCell(151)).to.equal(151);
+  });
 });

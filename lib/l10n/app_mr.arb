@@ -1092,5 +1092,11 @@
   "sponsorshipGeneratePreviewCount": "{count} नवीन स्लॉट्स तयार होतील",
   "sponsorshipGenerateButton": "तयार करा",
   "sponsorshipGenerateSuccess": "{count} रविवार स्लॉट्स जोडले",
-  "sponsorshipGenerateError": "रविवार स्लॉट्स तयार करण्यात अयशस्वी. कृपया पुन्हा प्रयत्न करा."
+  "sponsorshipGenerateError": "रविवार स्लॉट्स तयार करण्यात अयशस्वी. कृपया पुन्हा प्रयत्न करा.",
+  "signupChangeDateButton": "तारीख बदला",
+  "signupNoOtherDatesError": "इतर उपलब्ध तारखा आढळल्या नाहीत.",
+  "signupDateUpdatedSuccess": "तारीख यशस्वीरित्या अद्यतनित केली.",
+  "signupSundayBlockedError": "निवडलेला रविवार विशेष कार्यक्रमासाठी राखीव आहे.",
+  "sponsorshipInvalidHttpsUrlError": "वैध https:// URL टाका",
+  "sponsorshipSlotsSelectedCount": "{count} स्लॉट्स निवडले"
 }

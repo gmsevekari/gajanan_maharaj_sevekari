@@ -457,9 +457,17 @@ async function hasDeviceEntry({db, signupId, slotId}) {
  */
 async function remindSlot({deps, signups, doc}) {
   const {db, now} = deps;
-  const kinds = dueReminders({slot: doc.data(), now});
+  const slot = doc.data();
+  let kinds = dueReminders({slot, now});
   const none = {sent: 0, unrecorded: 0};
-  if (kinds.length === 0) return none;
+
+  // Manual slots added to a Prasad sign-up may omit `slot.seva`. Check if a
+  // Prasad reminder window would match before skipping, then verify via the
+  // cached parent sign-up document.
+  const maybeManualPrasad = kinds.length === 0 &&
+      !isPrasadSlot(slot) &&
+      dueReminders({slot, now, signup: {type: "prasad"}}).length > 0;
+  if (kinds.length === 0 && !maybeManualPrasad) return none;
 
   const signupId = doc.ref.parent.parent.id;
   if (!TOPIC_PART.test(signupId) || !TOPIC_PART.test(doc.id)) {
@@ -473,6 +481,11 @@ async function remindSlot({deps, signups, doc}) {
   }
   const signup = signups.get(signupId);
   if (!isSendable(signup)) return none;
+
+  if (maybeManualPrasad) {
+    kinds = dueReminders({slot, now, signup});
+    if (kinds.length === 0) return none;
+  }
   if (!await hasDeviceEntry({db, signupId, slotId: doc.id})) return none;
 
   const tally = {sent: 0, unrecorded: 0};

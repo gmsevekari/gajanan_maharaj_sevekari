@@ -140,6 +140,7 @@ class _AdminSignupSlotsScreenState extends State<AdminSignupSlotsScreen>
       final count = await _service.addSlotsBatch(
         widget.signupId,
         result.slots,
+        blockedSundays: result.blockedSundays,
       );
       if (mounted) {
         _snack(l10n.sponsorshipGenerateSuccess('$count'));

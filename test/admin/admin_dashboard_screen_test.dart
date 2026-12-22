@@ -32,6 +32,7 @@ void main() {
     mockFestivalProvider = MockFestivalProvider();
 
     when(() => mockAuth.currentUser).thenReturn(mockUser);
+    when(() => mockUser.isAnonymous).thenReturn(false);
     when(() => mockUser.email).thenReturn('admin@test.com');
     when(
       () => mockFirestore.collection('admin_allowlist'),

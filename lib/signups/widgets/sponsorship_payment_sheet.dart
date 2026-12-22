@@ -58,8 +58,10 @@ class SponsorshipPaymentScreen extends StatelessWidget {
     AppLocalizations l10n,
     String url,
   ) async {
-    final uri = Uri.tryParse(url);
-    if (uri != null && await canLaunchUrl(uri)) {
+    final uri = Uri.tryParse(url.trim());
+    final isSafeHttps =
+        uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+    if (isSafeHttps && await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
       ScaffoldMessenger.of(

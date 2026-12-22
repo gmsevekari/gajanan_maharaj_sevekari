@@ -214,7 +214,7 @@ async function runSignupStatusUpdates({
   logger.info("Running Sign-Up status update.");
   const publishedQuery = await db
       .collection("signups")
-      .where("status", "==", "published")
+      .where("status", "in", ["published", "published_sponsorship"])
       .get();
 
   let closedCount = 0;

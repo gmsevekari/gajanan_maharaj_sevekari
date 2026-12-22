@@ -15,8 +15,12 @@ const MAX_GOTRA_LEN = 99;
 const MAX_EMAIL_LEN = 199;
 const MAX_PHONE_LEN = 30;
 const MAX_NOTE_LEN = 499;
+const MAX_DEVICE_ID_LEN = 200;
+const MAX_REASON_LEN = 500;
 const RECOVERY_TTL_MINUTES = 15;
+const RECOVERY_COOLDOWN_SECONDS = 60;
 const MAX_RECOVERY_ATTEMPTS = 5;
+const ALLOWED_PAYMENT_METHODS = ["zelle", "cash", "alreadyPaid"];
 
 const gmailAppPassword = defineSecret("GMAIL_APP_PASSWORD");
 const sponsorshipSheetId = defineSecret("SPONSORSHIP_SHEET_ID");
@@ -68,6 +72,46 @@ function isValidSingleEmail(value) {
   if (!trimmed || trimmed.length > MAX_EMAIL_LEN) return false;
   if (/[,;\r\n\s]/.test(trimmed)) return false;
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+}
+
+/**
+ * Validates a Firestore document ID (non-empty string, <=128 chars, no `/`).
+ * @param {*} value Candidate document ID.
+ * @return {boolean} True when valid.
+ */
+function isValidDocId(value) {
+  return typeof value === "string" &&
+      value.length > 0 &&
+      value.length <= 128 &&
+      !value.includes("/");
+}
+
+/**
+ * Validates that a URL string uses `https://` with a non-empty host.
+ * @param {*} value Candidate URL.
+ * @return {boolean} True when safe HTTPS URL.
+ */
+function isSafeHttpsUrl(value) {
+  if (typeof value !== "string") return false;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === "https:" && Boolean(parsed.hostname);
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Neutralizes leading spreadsheet formula characters for CSV/Excel exports.
+ * @param {*} value Cell value.
+ * @return {string|number} Sanitized cell value.
+ */
+function sanitizeSheetCell(value) {
+  if (typeof value !== "string") return value;
+  if (/^[=+\-@\t\r]/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
 }
 
 /**
@@ -272,13 +316,20 @@ async function bookSlotsHandler({
     deviceId,
   } = data || {};
 
-  if (typeof signupId !== "string" || !signupId || signupId.includes("/")) {
+  if (!isValidDocId(signupId)) {
     throw new HttpsError("invalid-argument", "Invalid signupId.");
   }
   if (!Array.isArray(slotIds) || slotIds.length < 1 || slotIds.length > 3) {
     throw new HttpsError("invalid-argument", "Select 1 to 3 slots.");
   }
   const uniqueSlotIds = [...new Set(slotIds)];
+  if (!uniqueSlotIds.every(isValidDocId)) {
+    throw new HttpsError("invalid-argument", "Invalid slotId.");
+  }
+  if (deviceId != null &&
+      (typeof deviceId !== "string" || deviceId.length > MAX_DEVICE_ID_LEN)) {
+    throw new HttpsError("invalid-argument", "Invalid deviceId.");
+  }
   const cleanName = typeof name === "string" ? name.trim() : "";
   const cleanPhone = typeof phone === "string" ? phone.trim() : "";
   const cleanEmail = typeof email === "string" ? email.trim() : "";
@@ -298,8 +349,8 @@ async function bookSlotsHandler({
   if (cleanGotra.length > MAX_GOTRA_LEN || cleanNote.length > MAX_NOTE_LEN) {
     throw new HttpsError("invalid-argument", "Field too long.");
   }
-  const allowedMethods = ["zelle", "cash", "alreadyPaid"];
-  if (paymentMethod != null && !allowedMethods.includes(paymentMethod)) {
+  if (paymentMethod != null &&
+      !ALLOWED_PAYMENT_METHODS.includes(paymentMethod)) {
     throw new HttpsError("invalid-argument", "Invalid payment method.");
   }
 
@@ -359,7 +410,9 @@ async function bookSlotsHandler({
       blockedSundays = blockedSundaysFromEventDocs(eventsSnap.docs, zone);
     }
 
-    // Validate each requested slot
+    // Validate each requested slot (tracking pending additions per seva+month
+    // so a single multi-slot request cannot bypass maxPerMonth).
+    const pendingBySevaMonth = {};
     for (const snap of slotSnaps) {
       const slot = snap.data() || {};
       const dateKey = slotDateKey(slot);
@@ -383,9 +436,12 @@ async function bookSlotsHandler({
           }
           return sum;
         }, 0);
-        if (monthCount >= maxPerMonth[seva]) {
+        const key = `${seva}_${month}`;
+        const pending = (pendingBySevaMonth[key] || 0) + 1;
+        if (monthCount + pending > maxPerMonth[seva]) {
           return {status: "MONTH_LIMIT_REACHED", seva};
         }
+        pendingBySevaMonth[key] = pending;
       }
     }
 
@@ -478,10 +534,11 @@ async function cancelEntryHandler({
     throw new HttpsError("unauthenticated", "Authentication required.");
   }
   const {signupId, entryId, reason} = data || {};
-  if (typeof signupId !== "string" || !signupId ||
-      typeof entryId !== "string" || !entryId) {
-    throw new HttpsError("invalid-argument", "Missing signupId or entryId.");
+  if (!isValidDocId(signupId) || !isValidDocId(entryId)) {
+    throw new HttpsError("invalid-argument", "Invalid signupId or entryId.");
   }
+  const cleanReason = typeof reason === "string" ?
+    reason.trim().slice(0, MAX_REASON_LEN) : "";
 
   const adminUser = await isCallerAdmin(db, auth);
   const signupRef = db.collection("signups").doc(signupId);
@@ -530,7 +587,7 @@ async function cancelEntryHandler({
         kind: "cancellation",
         cancelledBy: adminUser && entry.ownerUid !== auth.uid ?
           "admin" : "sponsor",
-        cancelReason: typeof reason === "string" ? reason.trim() : "",
+        cancelReason: cleanReason,
         signupId,
         signupTitle: signup.titleEn || signup.titleMr || "Sponsorship",
         entryIds: [entryId],
@@ -561,9 +618,14 @@ exports.cancelEntry = onCall({maxInstances: MAX_INSTANCES}, (req) =>
 );
 
 /**
- * Callable: owner updates their own entry details.
+ * Callable: owner or admin updates entry details (keeping PII in private doc).
  */
-async function updateMyEntryHandler({db = admin.firestore(), auth, data}) {
+async function updateMyEntryHandler({
+  db = admin.firestore(),
+  auth,
+  data,
+  now = new Date(),
+}) {
   if (!auth || !auth.uid) {
     throw new HttpsError("unauthenticated", "Authentication required.");
   }
@@ -577,42 +639,76 @@ async function updateMyEntryHandler({db = admin.firestore(), auth, data}) {
     paymentMethod,
     note,
   } = data || {};
-  if (typeof signupId !== "string" || !signupId ||
-      typeof entryId !== "string" || !entryId) {
-    throw new HttpsError("invalid-argument", "Missing signupId or entryId.");
+  if (!isValidDocId(signupId) || !isValidDocId(entryId)) {
+    throw new HttpsError("invalid-argument", "Invalid signupId or entryId.");
   }
   const cleanName = typeof name === "string" ? name.trim() : "";
   if (!cleanName || cleanName.length > MAX_NAME_LEN) {
     throw new HttpsError("invalid-argument", "Invalid name.");
   }
+  const cleanPhone = typeof phone === "string" ? phone.trim() : "";
+  if (cleanPhone && (cleanPhone.length > MAX_PHONE_LEN ||
+      normalizePhone(cleanPhone).length < 8)) {
+    throw new HttpsError("invalid-argument", "Invalid phone.");
+  }
   const cleanEmail = typeof email === "string" ? email.trim() : "";
   if (cleanEmail && !isValidSingleEmail(cleanEmail)) {
     throw new HttpsError("invalid-argument", "Invalid email.");
   }
-
-  const entryRef = db.collection("signups").doc(signupId)
-      .collection("entries").doc(entryId);
-  const privateRef = entryRef.collection("private").doc("details");
-
-  const entrySnap = await entryRef.get();
-  if (!entrySnap.exists) return {status: "NOT_FOUND"};
-  const entry = entrySnap.data() || {};
-  const adminUser = await isCallerAdmin(db, auth);
-  if (!adminUser && entry.ownerUid !== auth.uid) {
-    throw new HttpsError("permission-denied", "Not the entry owner.");
+  const cleanGotra = typeof gotra === "string" ? gotra.trim() : "";
+  const cleanNote = typeof note === "string" ? note.trim() : "";
+  if (cleanGotra.length > MAX_GOTRA_LEN || cleanNote.length > MAX_NOTE_LEN) {
+    throw new HttpsError("invalid-argument", "Field too long.");
+  }
+  if (paymentMethod != null &&
+      !ALLOWED_PAYMENT_METHODS.includes(paymentMethod)) {
+    throw new HttpsError("invalid-argument", "Invalid payment method.");
   }
 
-  const batch = db.batch();
-  batch.update(entryRef, {name: cleanName});
-  batch.set(privateRef, {
-    phone: typeof phone === "string" ? phone.trim() : null,
-    email: cleanEmail || null,
-    gotra: typeof gotra === "string" ? gotra.trim() : null,
-    paymentMethod: paymentMethod || null,
-    note: typeof note === "string" ? note.trim() : null,
-  }, {merge: true});
-  await batch.commit();
-  return {status: "SUCCESS"};
+  const adminUser = await isCallerAdmin(db, auth);
+  const signupRef = db.collection("signups").doc(signupId);
+  const entryRef = signupRef.collection("entries").doc(entryId);
+  const privateRef = entryRef.collection("private").doc("details");
+
+  return db.runTransaction(async (tx) => {
+    const [signupSnap, entrySnap] = await Promise.all([
+      tx.get(signupRef),
+      tx.get(entryRef),
+    ]);
+    if (!entrySnap.exists) return {status: "NOT_FOUND"};
+    const signup = signupSnap.exists ? (signupSnap.data() || {}) : {};
+    const entry = entrySnap.data() || {};
+    if (!adminUser && entry.ownerUid !== auth.uid) {
+      throw new HttpsError("permission-denied", "Not the entry owner.");
+    }
+    if (!adminUser && signup.status !== "published" &&
+        signup.status !== "published_sponsorship") {
+      return {status: "SIGNUP_CLOSED"};
+    }
+    if (!adminUser && entry.slotId) {
+      const slotSnap = await tx.get(
+          signupRef.collection("slots").doc(entry.slotId),
+      );
+      const slot = slotSnap.exists ? (slotSnap.data() || {}) : null;
+      if (slot && slot.endAt && typeof slot.endAt.toDate === "function" &&
+          slot.endAt.toDate() < now) {
+        return {status: "SLOT_PAST"};
+      }
+    }
+
+    tx.update(entryRef, {
+      name: cleanName,
+      updatedAt: admin.firestore.Timestamp.fromDate(now),
+    });
+    tx.set(privateRef, {
+      phone: cleanPhone || null,
+      email: cleanEmail || null,
+      gotra: cleanGotra || null,
+      paymentMethod: paymentMethod || null,
+      note: cleanNote || null,
+    }, {merge: true});
+    return {status: "SUCCESS"};
+  });
 }
 
 exports.updateMyEntry = onCall({maxInstances: MAX_INSTANCES}, (req) =>
@@ -620,97 +716,181 @@ exports.updateMyEntry = onCall({maxInstances: MAX_INSTANCES}, (req) =>
 );
 
 /**
- * Callable: two-step emailed 6-digit recovery code to transfer ownership of a
+ * Handler: two-step emailed 6-digit recovery code to transfer ownership of a
  * sponsor's entries on a new device/install.
  */
+async function recoverEntriesHandler({
+  db = admin.firestore(),
+  auth,
+  data,
+  now = new Date(),
+  sendMail = null,
+}) {
+  if (!auth || !auth.uid) {
+    throw new HttpsError("unauthenticated", "Authentication required.");
+  }
+  const {signupId, email, action, code, deviceId} = data || {};
+  if (!isValidDocId(signupId) || !isValidSingleEmail(email)) {
+    throw new HttpsError("invalid-argument", "Valid email required.");
+  }
+  if (deviceId != null &&
+      (typeof deviceId !== "string" || deviceId.length > MAX_DEVICE_ID_LEN)) {
+    throw new HttpsError("invalid-argument", "Invalid deviceId.");
+  }
+  const normalizedEmail = email.trim().toLowerCase();
+  const codeDocId = `${signupId}_${crypto.createHash("sha256")
+      .update(normalizedEmail).digest("hex").slice(0, 24)}`;
+  const codeRef = db.collection("signup_recovery_codes").doc(codeDocId);
+
+  if (action === "request") {
+    const existingSnap = await codeRef.get();
+    if (existingSnap.exists) {
+      const existing = existingSnap.data() || {};
+      if (existing.lastSentAt &&
+          typeof existing.lastSentAt.toDate === "function") {
+        const elapsedMs = now.getTime() - existing.lastSentAt.toDate().getTime();
+        if (elapsedMs < RECOVERY_COOLDOWN_SECONDS * 1000) {
+          return {status: "RATE_LIMITED"};
+        }
+      }
+    }
+
+    // Verify signup exists and email has at least one matching entry before
+    // sending email, while returning generic CODE_SENT to avoid enumeration.
+    const signupSnap = await db.collection("signups").doc(signupId).get();
+    if (!signupSnap.exists) {
+      return {status: "CODE_SENT"};
+    }
+    const entriesSnap = await db.collection("signups").doc(signupId)
+        .collection("entries").get();
+    let hasMatch = false;
+    const chunkSize = 25;
+    for (let i = 0; i < entriesSnap.docs.length && !hasMatch; i += chunkSize) {
+      const slice = entriesSnap.docs.slice(i, i + chunkSize);
+      const privSnaps = await Promise.all(
+          slice.map((d) => d.ref.collection("private").doc("details").get()),
+      );
+      for (let j = 0; j < slice.length; j++) {
+        const privEmail = privSnaps[j].exists ?
+          (privSnaps[j].data().email || "").trim().toLowerCase() :
+          (slice[j].data().email || "").trim().toLowerCase();
+        if (privEmail === normalizedEmail) {
+          hasMatch = true;
+          break;
+        }
+      }
+    }
+    if (!hasMatch) {
+      return {status: "CODE_SENT"};
+    }
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const expiresAt = DateTime.fromJSDate(now).toUTC()
+        .plus({minutes: RECOVERY_TTL_MINUTES}).toJSDate();
+    await codeRef.set({
+      signupId,
+      email: normalizedEmail,
+      codeHash: crypto.createHash("sha256").update(otp).digest("hex"),
+      attempts: 0,
+      lastSentAt: admin.firestore.Timestamp.fromDate(now),
+      expiresAt: admin.firestore.Timestamp.fromDate(expiresAt),
+    });
+
+    const mailPayload = {
+      from: `"Seattle GM Parivar" <${GMAIL_USER}>`,
+      to: normalizedEmail,
+      subject: "Your Sign-Up Verification Code",
+      html: `<p>Your 6-digit verification code is: ` +
+        `<strong>${escapeHtml(otp)}</strong></p>` +
+        `<p>This code expires in ${RECOVERY_TTL_MINUTES} minutes.</p>`,
+    };
+    if (typeof sendMail === "function") {
+      await sendMail(mailPayload);
+    } else {
+      const pass = gmailAppPassword.value();
+      if (pass) {
+        const nodemailer = require("nodemailer");
+        const transporter = nodemailer.createTransport({
+          service: "gmail",
+          auth: {user: GMAIL_USER, pass},
+        });
+        await transporter.sendMail(mailPayload);
+      }
+    }
+    return {status: "CODE_SENT"};
+  }
+
+  if (action === "verify") {
+    const candidateHash = crypto.createHash("sha256")
+        .update(String(code || "").trim()).digest("hex");
+    const verifyStatus = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(codeRef);
+      if (!snap.exists) return "INVALID_CODE";
+      const record = snap.data() || {};
+      if ((record.attempts || 0) >= MAX_RECOVERY_ATTEMPTS) {
+        return "TOO_MANY_ATTEMPTS";
+      }
+      if (!record.expiresAt || record.expiresAt.toDate() < now) {
+        return "EXPIRED";
+      }
+      const storedBuf = Buffer.from(String(record.codeHash || ""), "utf8");
+      const candBuf = Buffer.from(candidateHash, "utf8");
+      const matches = storedBuf.length === candBuf.length &&
+          crypto.timingSafeEqual(storedBuf, candBuf);
+      if (!matches) {
+        tx.update(codeRef, {
+          attempts: admin.firestore.FieldValue.increment(1),
+        });
+        return "INVALID_CODE";
+      }
+      tx.delete(codeRef);
+      return "OK";
+    });
+
+    if (verifyStatus !== "OK") {
+      return {status: verifyStatus};
+    }
+
+    const entriesSnap = await db.collection("signups").doc(signupId)
+        .collection("entries").get();
+    const matchedRefs = [];
+    const readChunk = 25;
+    for (let i = 0; i < entriesSnap.docs.length; i += readChunk) {
+      const slice = entriesSnap.docs.slice(i, i + readChunk);
+      const privSnaps = await Promise.all(
+          slice.map((d) => d.ref.collection("private").doc("details").get()),
+      );
+      for (let j = 0; j < slice.length; j++) {
+        const privEmail = privSnaps[j].exists ?
+          (privSnaps[j].data().email || "").trim().toLowerCase() :
+          (slice[j].data().email || "").trim().toLowerCase();
+        if (privEmail === normalizedEmail) {
+          matchedRefs.push(slice[j].ref);
+        }
+      }
+    }
+
+    const updatePayload = {
+      ownerUid: auth.uid,
+      ...(typeof deviceId === "string" && deviceId ? {deviceId} : {}),
+    };
+    const writeChunk = 400;
+    for (let i = 0; i < matchedRefs.length; i += writeChunk) {
+      const batch = db.batch();
+      for (const ref of matchedRefs.slice(i, i + writeChunk)) {
+        batch.update(ref, updatePayload);
+      }
+      await batch.commit();
+    }
+    return {status: "SUCCESS", count: matchedRefs.length};
+  }
+
+  throw new HttpsError("invalid-argument", "Unknown recovery action.");
+}
+
 exports.recoverEntries = onCall(
     {maxInstances: MAX_INSTANCES, secrets: [gmailAppPassword]},
-    async (req) => {
-      if (!req.auth || !req.auth.uid) {
-        throw new HttpsError("unauthenticated", "Authentication required.");
-      }
-      const {signupId, email, action, code} = req.data || {};
-      if (typeof signupId !== "string" || !signupId ||
-          !isValidSingleEmail(email)) {
-        throw new HttpsError("invalid-argument", "Valid email required.");
-      }
-      const normalizedEmail = email.trim().toLowerCase();
-      const db = admin.firestore();
-      const codeDocId = `${signupId}_${crypto.createHash("sha256")
-          .update(normalizedEmail).digest("hex").slice(0, 24)}`;
-      const codeRef = db.collection("signup_recovery_codes").doc(codeDocId);
-
-      if (action === "request") {
-        const otp = String(crypto.randomInt(100000, 999999));
-        const expiresAt = DateTime.utc()
-            .plus({minutes: RECOVERY_TTL_MINUTES}).toJSDate();
-        await codeRef.set({
-          signupId,
-          email: normalizedEmail,
-          codeHash: crypto.createHash("sha256").update(otp).digest("hex"),
-          attempts: 0,
-          expiresAt: admin.firestore.Timestamp.fromDate(expiresAt),
-        });
-        const pass = gmailAppPassword.value();
-        if (pass) {
-          const nodemailer = require("nodemailer");
-          const transporter = nodemailer.createTransport({
-            service: "gmail",
-            auth: {user: GMAIL_USER, pass},
-          });
-          await transporter.sendMail({
-            from: `"Seattle GM Parivar" <${GMAIL_USER}>`,
-            to: normalizedEmail,
-            subject: "Your Sign-Up Verification Code",
-            html: `<p>Your 6-digit verification code is: ` +
-              `<strong>${escapeHtml(otp)}</strong></p>` +
-              `<p>This code expires in ${RECOVERY_TTL_MINUTES} minutes.</p>`,
-          });
-        }
-        return {status: "CODE_SENT"};
-      }
-
-      if (action === "verify") {
-        const snap = await codeRef.get();
-        if (!snap.exists) return {status: "INVALID_CODE"};
-        const record = snap.data() || {};
-        if (record.attempts >= MAX_RECOVERY_ATTEMPTS) {
-          return {status: "TOO_MANY_ATTEMPTS"};
-        }
-        if (record.expiresAt.toDate() < new Date()) {
-          return {status: "EXPIRED"};
-        }
-        const candidate = crypto.createHash("sha256")
-            .update(String(code || "").trim()).digest("hex");
-        if (candidate !== record.codeHash) {
-          await codeRef.update({
-            attempts: admin.firestore.FieldValue.increment(1),
-          });
-          return {status: "INVALID_CODE"};
-        }
-
-        const entriesSnap = await db.collection("signups").doc(signupId)
-            .collection("entries").get();
-        const batch = db.batch();
-        let count = 0;
-        for (const doc of entriesSnap.docs) {
-          const privSnap = await doc.ref.collection("private")
-              .doc("details").get();
-          const privEmail = privSnap.exists ?
-            (privSnap.data().email || "").trim().toLowerCase() :
-            (doc.data().email || "").trim().toLowerCase();
-          if (privEmail === normalizedEmail) {
-            batch.update(doc.ref, {ownerUid: req.auth.uid});
-            count++;
-          }
-        }
-        batch.delete(codeRef);
-        await batch.commit();
-        return {status: "SUCCESS", count};
-      }
-
-      throw new HttpsError("invalid-argument", "Unknown recovery action.");
-    },
+    (req) => recoverEntriesHandler({auth: req.auth, data: req.data}),
 );
 
 /**
@@ -731,23 +911,11 @@ async function writeRowToSheetRaw(
     scopes: ["https://www.googleapis.com/auth/spreadsheets"],
   });
   const sheets = google.sheets({version: "v4", auth});
-  const colA = await sheets.spreadsheets.values.get({
+  await sheets.spreadsheets.values.append({
     spreadsheetId: sheetId,
-    range: `'${tabName}'!A:A`,
-  });
-  const existing = colA.data.values || [];
-  let targetRow = Math.max(existing.length + 1, 2);
-  for (let i = 1; i < existing.length; i++) {
-    if (!existing[i] || !existing[i][0] ||
-        String(existing[i][0]).trim() === "") {
-      targetRow = i + 1;
-      break;
-    }
-  }
-  await sheets.spreadsheets.values.update({
-    spreadsheetId: sheetId,
-    range: `'${tabName}'!A${targetRow}:L${targetRow}`,
+    range: `'${tabName}'!A:L`,
     valueInputOption: "RAW",
+    insertDataOption: "INSERT_ROWS",
     requestBody: {values: [row]},
   });
 }
@@ -817,17 +985,17 @@ function buildSponsorshipSheetRow(data, slot, statusLabel) {
   const sundayDt = slot.startIso ?
     DateTime.fromISO(slot.startIso, {zone}) : null;
   return [
-    slot.entryId || "",
+    sanitizeSheetCell(slot.entryId || ""),
     ts,
     statusLabel,
     sundayDt ? sundayDt.toFormat("yyyy-MM-dd") : "",
     sundayDt ? sundayDt.toFormat("yyyy-MM") : "",
-    slot.labelEn || "",
+    sanitizeSheetCell(slot.labelEn || ""),
     Number(slot.suggestedAmount) || 0,
-    data.name || "",
-    data.gotra || "",
-    data.phone || "",
-    data.email || "",
+    sanitizeSheetCell(data.name || ""),
+    sanitizeSheetCell(data.gotra || ""),
+    sanitizeSheetCell(data.phone || ""),
+    sanitizeSheetCell(data.email || ""),
     formatPaymentMethod(data.paymentMethod),
   ];
 }
@@ -906,6 +1074,7 @@ exports.onSignupEmailEvent = onDocumentCreated(
         const zelle = data.zelle || {};
         const showZelle = data.paymentMethod === "zelle" &&
             (zelle.id || zelle.url);
+        const safeZelleUrl = isSafeHttpsUrl(zelle.url) ? zelle.url.trim() : "";
         const zelleHtml = showZelle ?
           `<h3>Zelle Payment Information</h3><p>` +
           (zelle.payeeName ?
@@ -913,9 +1082,9 @@ exports.onSignupEmailEvent = onDocumentCreated(
             "") +
           (zelle.id ?
             `<strong>Zelle ID:</strong> ${escapeHtml(zelle.id)}<br/>` : "") +
-          (zelle.url ?
-            `<strong>Zelle Link:</strong> <a href="${escapeHtml(zelle.url)}">` +
-            `${escapeHtml(zelle.url)}</a>` : "") +
+          (safeZelleUrl ?
+            `<strong>Zelle Link:</strong> <a href="${escapeHtml(safeZelleUrl)}">` +
+            `${escapeHtml(safeZelleUrl)}</a>` : "") +
           `</p>` : "";
 
         subject = `Confirmation: ${subjectTitle}`;
@@ -998,7 +1167,10 @@ exports.onSignupEmailEvent = onDocumentCreated(
           }
         }
       } catch (err) {
-        logger.error("Failed to send signup email", err);
+        logger.error("Failed to send signup email", {
+          code: err && err.code,
+          message: err && err.message,
+        });
         if (data.kind === "booking" && Array.isArray(data.entryIds)) {
           for (const eid of data.entryIds) {
             await db.collection("signups").doc(data.signupId)
@@ -1025,9 +1197,8 @@ async function rescheduleEntryHandler({
     throw new HttpsError("unauthenticated", "Authentication required.");
   }
   const {signupId, entryId, newSlotId} = data || {};
-  if (typeof signupId !== "string" || !signupId || signupId.includes("/") ||
-      typeof entryId !== "string" || !entryId || entryId.includes("/") ||
-      typeof newSlotId !== "string" || !newSlotId || newSlotId.includes("/")) {
+  if (!isValidDocId(signupId) || !isValidDocId(entryId) ||
+      !isValidDocId(newSlotId)) {
     throw new HttpsError("invalid-argument", "Invalid arguments.");
   }
 
@@ -1043,6 +1214,10 @@ async function rescheduleEntryHandler({
 
     if (signup.status !== "published" &&
         signup.status !== "published_sponsorship") {
+      return {status: "SIGNUP_CLOSED"};
+    }
+    if (signup.endDate && typeof signup.endDate.toDate === "function" &&
+        signup.endDate.toDate() < now) {
       return {status: "SIGNUP_CLOSED"};
     }
 
@@ -1066,6 +1241,14 @@ async function rescheduleEntryHandler({
     const oldSlot = oldSlotSnap.exists ? (oldSlotSnap.data() || {}) : null;
     const newSlot = newSlotSnap.data() || {};
 
+    // Prevent cross-seva rescheduling (e.g. moving Haar $101 into Vastra $151).
+    if (oldSlot && (oldSlot.seva || null) !== (newSlot.seva || null)) {
+      throw new HttpsError(
+          "invalid-argument",
+          "Cannot reschedule to a different seva type.",
+      );
+    }
+
     if (!callerIsAdmin && oldSlot && oldSlot.endAt &&
         typeof oldSlot.endAt.toDate === "function" &&
         oldSlot.endAt.toDate() < now) {
@@ -1077,6 +1260,28 @@ async function rescheduleEntryHandler({
     }
     if ((newSlot.claimedCount || 0) >= (newSlot.capacity || 0)) {
       return {status: "SLOT_FULL"};
+    }
+
+    // Enforce monthly seva limit on target month (accounting for freeing
+    // oldSlot when moving within the same seva and month).
+    const maxPerMonth = (signup.limits && signup.limits.maxPerMonth) || {};
+    const targetSeva = newSlot.seva;
+    if (targetSeva && maxPerMonth[targetSeva]) {
+      const targetMonth = slotMonthKey(newSlot);
+      const oldMonth = oldSlot ? slotMonthKey(oldSlot) : null;
+      if (targetMonth && targetMonth !== oldMonth) {
+        const allSlotsSnap = await tx.get(slotsCol);
+        const monthCount = allSlotsSnap.docs.reduce((sum, d) => {
+          const s = d.data() || {};
+          if (s.seva === targetSeva && slotMonthKey(s) === targetMonth) {
+            return sum + (s.claimedCount || 0);
+          }
+          return sum;
+        }, 0);
+        if (monthCount >= maxPerMonth[targetSeva]) {
+          return {status: "MONTH_LIMIT_REACHED", seva: targetSeva};
+        }
+      }
     }
 
     if ((signup.type === "sponsorship" || signup.type === "prasad") &&
@@ -1117,9 +1322,14 @@ exports.escapeHtml = escapeHtml;
 exports.stripHeaderNewlines = stripHeaderNewlines;
 exports.escapeIcsText = escapeIcsText;
 exports.isValidSingleEmail = isValidSingleEmail;
+exports.isValidDocId = isValidDocId;
+exports.isSafeHttpsUrl = isSafeHttpsUrl;
+exports.sanitizeSheetCell = sanitizeSheetCell;
 exports.buildCalendarIcs = buildCalendarIcs;
+exports.buildSponsorshipSheetRow = buildSponsorshipSheetRow;
 exports.blockedSundaysFromEventDocs = blockedSundaysFromEventDocs;
 exports.bookSlotsHandler = bookSlotsHandler;
 exports.rescheduleEntryHandler = rescheduleEntryHandler;
 exports.cancelEntryHandler = cancelEntryHandler;
 exports.updateMyEntryHandler = updateMyEntryHandler;
+exports.recoverEntriesHandler = recoverEntriesHandler;

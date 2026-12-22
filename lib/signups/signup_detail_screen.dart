@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -64,10 +66,10 @@ class _SignupDetailScreenState extends State<SignupDetailScreen> {
         widget.signupService ?? SignupService(firestore: widget.firestore);
     _deviceId = widget.deviceId;
     if (_deviceId == null) {
-      _getDeviceId();
+      unawaited(_getDeviceId());
     }
     if (widget.firestore == null && widget.signupService == null) {
-      _loadOwnerUid();
+      unawaited(_loadOwnerUid());
     }
   }
 

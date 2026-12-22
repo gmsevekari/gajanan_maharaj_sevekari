@@ -305,12 +305,11 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
   String _formatDateKey(String dateKey) {
     final parts = dateKey.split('-');
     if (parts.length != 3) return dateKey;
-    final dt = DateTime(
-      int.parse(parts[0]),
-      int.parse(parts[1]),
-      int.parse(parts[2]),
-    );
-    return DateFormat('EEE, MMM d, yyyy').format(dt);
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final day = int.tryParse(parts[2]);
+    if (year == null || month == null || day == null) return dateKey;
+    return DateFormat('EEE, MMM d, yyyy').format(DateTime(year, month, day));
   }
 
   List<Widget> _buildSponsorshipSection(AppLocalizations l10n) {
@@ -320,7 +319,19 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
       if (widget.signup.isSponsorship) ...[
         _field('zellePayeeField', _zellePayee, l10n.sponsorshipZellePayeeField),
         _field('zelleIdField', _zelleId, l10n.sponsorshipZelleIdField),
-        _field('zelleUrlField', _zelleUrl, l10n.sponsorshipZelleUrlField),
+        _field(
+          'zelleUrlField',
+          _zelleUrl,
+          l10n.sponsorshipZelleUrlField,
+          validator: (v) {
+            if (v == null || v.trim().isEmpty) return null;
+            final uri = Uri.tryParse(v.trim());
+            if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+              return l10n.sponsorshipInvalidHttpsUrlError;
+            }
+            return null;
+          },
+        ),
         _field(
           'maxVastraField',
           _maxVastra,

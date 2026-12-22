@@ -19,7 +19,7 @@
     "firebase-functions": "^7.4.0",
     "googleapis": "^144.0.0",
     "luxon": "^3.7.2",
-    "nodemailer": "^7.0.3"
+    "nodemailer": "^7.0.11"
   },
   "devDependencies": {
     "chai": "^4.3.7",

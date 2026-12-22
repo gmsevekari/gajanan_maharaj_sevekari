@@ -5682,6 +5682,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to generate Sunday slots. Please try again.'**
   String get sponsorshipGenerateError;
+
+  /// No description provided for @signupChangeDateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Date'**
+  String get signupChangeDateButton;
+
+  /// No description provided for @signupNoOtherDatesError.
+  ///
+  /// In en, this message translates to:
+  /// **'No other available dates found.'**
+  String get signupNoOtherDatesError;
+
+  /// No description provided for @signupDateUpdatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Date updated successfully.'**
+  String get signupDateUpdatedSuccess;
+
+  /// No description provided for @signupSundayBlockedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected Sunday is blocked for a Special Event.'**
+  String get signupSundayBlockedError;
+
+  /// No description provided for @sponsorshipInvalidHttpsUrlError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid https:// URL'**
+  String get sponsorshipInvalidHttpsUrlError;
+
+  /// No description provided for @sponsorshipSlotsSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} slot(s) selected'**
+  String sponsorshipSlotsSelectedCount(String count);
 }
 
 class _AppLocalizationsDelegate

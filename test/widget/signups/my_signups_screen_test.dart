@@ -316,7 +316,11 @@ void main() {
       () => mockService.getSlots(signupId),
     ).thenAnswer((_) => Stream.value(const []));
     when(
-      () => mockService.getEntriesByDevice(signupId, 'device_1'),
+      () => mockService.getMyEntries(
+        signupId,
+        deviceId: 'device_1',
+        ownerUid: any(named: 'ownerUid'),
+      ),
     ).thenAnswer((_) => Stream.value([entry]));
     when(
       () => mockService.cancelEntry(signupId, 'entry_1'),
@@ -644,7 +648,11 @@ void main() {
         () => mockService.getSlots(signupId),
       ).thenAnswer((_) => Stream.value(const []));
       when(
-        () => mockService.getEntriesByDevice(signupId, 'device_1'),
+        () => mockService.getMyEntries(
+          signupId,
+          deviceId: 'device_1',
+          ownerUid: any(named: 'ownerUid'),
+        ),
       ).thenAnswer((_) => Stream.value([entry]));
       when(
         () => mockService.cancelEntry(signupId, 'entry_1'),
@@ -689,7 +697,11 @@ void main() {
           () => mock.getSlots(signupId),
         ).thenAnswer((_) => Stream.value(const []));
         when(
-          () => mock.getEntriesByDevice(signupId, 'device_1'),
+          () => mock.getMyEntries(
+            signupId,
+            deviceId: 'device_1',
+            ownerUid: any(named: 'ownerUid'),
+          ),
         ).thenAnswer((_) => entries.stream.asBroadcastStream());
         return (mock, entries);
       }
@@ -901,7 +913,11 @@ void main() {
         () => mock.getSlots(signupId),
       ).thenAnswer((_) => Stream.value(const []));
       when(
-        () => mock.getEntriesByDevice(signupId, 'device_1'),
+        () => mock.getMyEntries(
+          signupId,
+          deviceId: 'device_1',
+          ownerUid: any(named: 'ownerUid'),
+        ),
       ).thenAnswer((_) => entries.stream.asBroadcastStream());
       return (mock, entries);
     }
@@ -1224,7 +1240,11 @@ void main() {
         () => mockService.getSlots(signupId),
       ).thenAnswer((_) => Stream.value(const []));
       when(
-        () => mockService.getEntriesByDevice(signupId, 'device_1'),
+        () => mockService.getMyEntries(
+          signupId,
+          deviceId: 'device_1',
+          ownerUid: any(named: 'ownerUid'),
+        ),
       ).thenAnswer((_) => Stream.value([entry]));
       return mockService;
     }

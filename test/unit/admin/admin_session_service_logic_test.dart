@@ -21,6 +21,7 @@ void main() {
     mockUser = MockUser();
 
     when(() => mockAuth.currentUser).thenReturn(null);
+    when(() => mockUser.isAnonymous).thenReturn(false);
     when(() => mockAuth.signOut()).thenAnswer((_) async => {});
     when(() => mockGoogle.signOut()).thenAnswer((_) async => null);
   });

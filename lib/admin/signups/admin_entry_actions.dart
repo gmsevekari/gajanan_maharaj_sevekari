@@ -40,6 +40,7 @@ class AdminEntryActions {
               email: details.email,
               pledgeAmount: details.pledgeAmount,
               note: details.note,
+              usePrivateDetails: signup.isSundaySchedule,
             );
             if (!context.mounted) return null;
             if (res['success'] == true) {
@@ -68,6 +69,25 @@ class AdminEntryActions {
         entry: entry,
         onSave: (details) async {
           try {
+            if (signup.isSundaySchedule || entry.ownerUid != null) {
+              final res = await service.updateMyEntryViaFunction(
+                signupId: signup.id!,
+                entryId: entry.id!,
+                name: details.name,
+                phone: details.phone,
+                email: details.email,
+                gotra: entry.gotra,
+                paymentMethod: entry.paymentMethod,
+                note: details.note,
+              );
+              if (!context.mounted) return null;
+              if (res['status'] == 'SUCCESS') {
+                _snack(context, l10n.signupEntryEditSuccess);
+              } else {
+                _snack(context, l10n.signupEntryEditError);
+              }
+              return null;
+            }
             await service.updateEntry(
               signup.id!,
               entry.copyWith(
@@ -80,7 +100,7 @@ class AdminEntryActions {
             );
             if (!context.mounted) return null;
             _snack(context, l10n.signupEntryEditSuccess);
-          } catch (_) {
+          } on Exception catch (_) {
             if (!context.mounted) return null;
             _snack(context, l10n.signupEntryEditError);
           }
@@ -117,10 +137,23 @@ class AdminEntryActions {
     AppLocalizations l10n,
   ) async {
     try {
+      if (signup.isSundaySchedule || entry.ownerUid != null) {
+        final res = await service.cancelEntryViaFunction(
+          signupId: signup.id!,
+          entryId: entry.id!,
+        );
+        if (!context.mounted) return;
+        if (res['status'] == 'SUCCESS') {
+          _snack(context, l10n.signupEntryRemoveSuccess);
+        } else {
+          _snack(context, l10n.signupEntryRemoveError);
+        }
+        return;
+      }
       await service.adminRemoveEntry(signup.id!, entry.id!);
       if (!context.mounted) return;
       _snack(context, l10n.signupEntryRemoveSuccess);
-    } catch (_) {
+    } on Exception catch (_) {
       if (!context.mounted) return;
       _snack(context, l10n.signupEntryRemoveError);
     }

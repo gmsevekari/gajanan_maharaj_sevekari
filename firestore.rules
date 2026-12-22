@@ -275,6 +275,13 @@ service cloud.firestore {
     }
 
     // Sign-Up Signups: Publicly readable; Admin writable at the signup level
+    function isSundayScheduleSignup(signupId) {
+      let signupDoc = get(/databases/$(database)/documents/signups/$(signupId));
+      return signupDoc != null
+        && (signupDoc.data.get('type', 'standard') == 'sponsorship'
+            || signupDoc.data.get('type', 'standard') == 'prasad');
+    }
+
     match /signups/{signupId} {
       allow read: if true;
       allow write: if isAdmin();
@@ -282,16 +289,14 @@ service cloud.firestore {
       match /slots/{slotId} {
         allow read: if true;
         allow create, delete: if isAdmin();
-        // A devotee claiming/cancelling a slot isn't an admin, but the
+        // A devotee claiming/cancelling a standard slot isn't an admin, but the
         // claimSlot/cancelEntry transaction still needs to increment or
-        // decrement claimedCount on their behalf. Non-admins may update
-        // *only* that one field, by exactly +1 or -1 (matching the app's
-        // own FieldValue.increment(1)/(-1) calls), bounded within
-        // [0, capacity]. This blocks a non-admin write from jumping
-        // claimedCount straight to 0 or capacity in one step; admins can
-        // still update anything (label, start/end, timezone, capacity, etc).
+        // decrement claimedCount on their behalf. Sponsorship and Prasad
+        // sign-ups go through Cloud Functions (Admin SDK), so direct client
+        // slot updates are restricted to admins for those types.
         allow update: if isAdmin()
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedCount'])
+          || (!isSundayScheduleSignup(signupId)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedCount'])
               && request.resource.data.claimedCount is int
               && request.resource.data.claimedCount >= 0
               && request.resource.data.claimedCount <= resource.data.capacity
@@ -301,34 +306,35 @@ service cloud.firestore {
 
       match /entries/{entryId} {
         allow read: if true;
-        // A devotee's claimSlot and an admin's phoned-in adminAddEntry
-        // write identically-shaped documents — there is no rules-level
-        // distinction to draw between them, since the join code an
-        // admin bypasses is an anti-spam gate enforced in SignupService,
-        // not a secret (same as every other join code in this app).
-        allow create: if request.resource.data.keys().hasAll(['slotId', 'name', 'joinedAt'])
-          && request.resource.data.keys().hasOnly(['slotId', 'name', 'phone', 'email', 'deviceId', 'pledgeAmount', 'note', 'joinedAt'])
-          && request.resource.data.slotId is string
-          && request.resource.data.joinedAt is timestamp
-          && isValidEntryDetails(request.resource.data)
-          && (request.resource.data.get('deviceId', null) == null || (request.resource.data.get('deviceId', '') is string && request.resource.data.get('deviceId', '').size() < 200));
-        // A devotee may correct their own entry's details, but only the
-        // fields they filled in and only while the entry belongs to a
-        // device. slotId, deviceId and joinedAt can never be changed by a
-        // non-admin, so an entry can't be moved to another slot or
-        // reassigned (that is done by the claim function / an admin).
-        // Same trust model as delete below: rules can't tell which device
-        // is asking, only that the entry has one.
+        // Standard sign-up entries can be created directly by devotees.
+        // Sponsorship and Prasad bookings must go through Cloud Functions
+        // (Admin SDK) or an admin so server-side limits and private PII
+        // subdocuments cannot be bypassed.
+        allow create: if isAdmin()
+          || (!isSundayScheduleSignup(signupId)
+              && request.resource.data.keys().hasAll(['slotId', 'name', 'joinedAt'])
+              && request.resource.data.keys().hasOnly(['slotId', 'name', 'phone', 'email', 'deviceId', 'pledgeAmount', 'note', 'joinedAt'])
+              && request.resource.data.slotId is string
+              && request.resource.data.joinedAt is timestamp
+              && isValidEntryDetails(request.resource.data)
+              && (request.resource.data.get('deviceId', null) == null || (request.resource.data.get('deviceId', '') is string && request.resource.data.get('deviceId', '').size() < 200)));
+        // A devotee may correct their own standard entry's details. Entries
+        // with an ownerUid or belonging to Sponsorship/Prasad sign-ups must
+        // be updated via the updateMyEntry Cloud Function (or an admin).
         allow update: if isAdmin()
-          || (resource.data.get('deviceId', '') != null
+          || (!isSundayScheduleSignup(signupId)
+              && resource.data.get('ownerUid', null) == null
+              && resource.data.get('deviceId', '') != null
               && resource.data.get('deviceId', '') != ''
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'email', 'pledgeAmount', 'note'])
               && isValidEntryDetails(request.resource.data));
-        // Same trust model as Parayan/Group Namjap/Vaari participants:
-        // devotees aren't authenticated in this app, so rules can't verify
-        // "this device really owns this entry" — only that the entry has
-        // a deviceId at all. Admins can always remove any entry.
-        allow delete: if isAdmin() || (resource.data.deviceId != null);
+        // Standard entries can be deleted when tied to a device; entries with
+        // ownerUid or belonging to Sponsorship/Prasad sign-ups must be
+        // cancelled via the cancelEntry Cloud Function (or an admin).
+        allow delete: if isAdmin()
+          || (!isSundayScheduleSignup(signupId)
+              && resource.data.get('ownerUid', null) == null
+              && resource.data.deviceId != null);
 
         // Private contact & sponsorship details (phone, email, gotra,
         // paymentMethod, note, emailStatus). Readable ONLY by the entry's

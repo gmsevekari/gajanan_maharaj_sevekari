@@ -120,12 +120,12 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
 
   String _formatDateLabel(String dateKey) {
     final parts = dateKey.split('-');
-    final dt = DateTime(
-      int.parse(parts[0]),
-      int.parse(parts[1]),
-      int.parse(parts[2]),
-    );
-    return DateFormat('EEE, MMM d, yyyy').format(dt);
+    if (parts.length != 3) return dateKey;
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final day = int.tryParse(parts[2]);
+    if (year == null || month == null || day == null) return dateKey;
+    return DateFormat('EEE, MMM d, yyyy').format(DateTime(year, month, day));
   }
 
   @override

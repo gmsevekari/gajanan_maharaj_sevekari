@@ -177,15 +177,31 @@ class _MySignupsScreenState extends State<MySignupsScreen>
     unawaited(widget.reminderHint.showIfNeeded(context, l10n));
   }
 
-  void _editEntry(SignupEntry entry, AppLocalizations l10n) {
+  bool _usesPrivateDetails(SignupEntry entry) =>
+      entry.ownerUid != null || (widget.signup?.isSundaySchedule ?? false);
+
+  Future<void> _editEntry(SignupEntry entry, AppLocalizations l10n) async {
+    var enriched = entry;
+    if (_usesPrivateDetails(entry) && entry.id != null) {
+      try {
+        final priv = await _service.fetchPrivateDetails(
+          widget.signupId,
+          entry.id!,
+        );
+        if (priv != null) enriched = entry.withPrivateDetails(priv);
+      } on Exception catch (error) {
+        debugPrint('MySignupsScreen._editEntry private fetch failed: $error');
+      }
+    }
+    if (!mounted) return;
     showEnglishDialog(
       context: context,
       builder: (_) => SignupEntryEditDialog(
-        entry: entry,
+        entry: enriched,
         showContactActions: false,
         requirePhone: true,
         defaultCountryCode: defaultCountryCodeFor(context, widget.groupId),
-        onSave: (details) => _saveEntry(entry, details, l10n),
+        onSave: (details) => _saveEntry(enriched, details, l10n),
       ),
     );
   }
@@ -198,6 +214,29 @@ class _MySignupsScreenState extends State<MySignupsScreen>
     AppLocalizations l10n,
   ) async {
     try {
+      if (_usesPrivateDetails(entry)) {
+        final result = await _service.updateMyEntryViaFunction(
+          signupId: widget.signupId,
+          entryId: entry.id!,
+          name: details.name,
+          phone: details.phone,
+          email: details.email,
+          gotra: entry.gotra,
+          paymentMethod: entry.paymentMethod,
+          note: details.note,
+        );
+        if (result['status'] == 'SUCCESS') {
+          if (mounted) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(content: Text(l10n.signupEntryEditSuccess)),
+              );
+          }
+          return null;
+        }
+        return l10n.signupEntryEditError;
+      }
       final result = await _service.updateOwnEntry(
         signupId: widget.signupId,
         entryId: entry.id!,
@@ -222,7 +261,7 @@ class _MySignupsScreenState extends State<MySignupsScreen>
         default:
           return l10n.signupEntryEditError;
       }
-    } catch (error) {
+    } on Exception catch (error) {
       debugPrint('MySignupsScreen._saveEntry error: $error');
       return l10n.signupEntryEditError;
     }
@@ -281,7 +320,7 @@ class _MySignupsScreenState extends State<MySignupsScreen>
     if (groupId != null && groupId.isNotEmpty) {
       try {
         blocked = await _service.fetchSpecialEventBlockedSundays(groupId);
-      } catch (e) {
+      } on Exception catch (e) {
         debugPrint('MySignupsScreen._changeEntryDate events fetch failed: $e');
       }
     }
@@ -304,7 +343,7 @@ class _MySignupsScreenState extends State<MySignupsScreen>
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('No other available dates found.')),
+          SnackBar(content: Text(l10n.signupNoOtherDatesError)),
         );
       return;
     }
@@ -312,7 +351,7 @@ class _MySignupsScreenState extends State<MySignupsScreen>
     final chosenSlot = await showEnglishDialog<SignupSlot>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Change Date'),
+        title: Text(l10n.signupChangeDateButton),
         content: SizedBox(
           width: 360,
           height: 360,
@@ -359,19 +398,19 @@ class _MySignupsScreenState extends State<MySignupsScreen>
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            const SnackBar(content: Text('Date updated successfully.')),
+            SnackBar(content: Text(l10n.signupDateUpdatedSuccess)),
           );
       } else {
         final msg = switch (res['status']) {
           'SLOT_FULL' => l10n.signupSlotFullError,
-          'FESTIVAL_BLOCKED' => 'Selected Sunday is blocked for a Special Event.',
+          'FESTIVAL_BLOCKED' => l10n.signupSundayBlockedError,
           _ => l10n.signupEntryEditError,
         };
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(msg)));
       }
-    } catch (_) {
+    } on Exception catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()

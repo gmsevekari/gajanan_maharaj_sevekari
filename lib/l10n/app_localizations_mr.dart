@@ -2996,4 +2996,25 @@ class AppLocalizationsMr extends AppLocalizations {
   @override
   String get sponsorshipGenerateError =>
       'रविवार स्लॉट्स तयार करण्यात अयशस्वी. कृपया पुन्हा प्रयत्न करा.';
+
+  @override
+  String get signupChangeDateButton => 'तारीख बदला';
+
+  @override
+  String get signupNoOtherDatesError => 'इतर उपलब्ध तारखा आढळल्या नाहीत.';
+
+  @override
+  String get signupDateUpdatedSuccess => 'तारीख यशस्वीरित्या अद्यतनित केली.';
+
+  @override
+  String get signupSundayBlockedError =>
+      'निवडलेला रविवार विशेष कार्यक्रमासाठी राखीव आहे.';
+
+  @override
+  String get sponsorshipInvalidHttpsUrlError => 'वैध https:// URL टाका';
+
+  @override
+  String sponsorshipSlotsSelectedCount(String count) {
+    return '$count स्लॉट्स निवडले';
+  }
 }

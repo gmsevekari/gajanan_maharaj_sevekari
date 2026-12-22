@@ -42,7 +42,7 @@ class SignupEntryPrivateDetails {
       email: data['email'] is String ? data['email'] as String : null,
       gotra: data['gotra'] is String ? data['gotra'] as String : null,
       paymentMethod: SignupPaymentMethod.fromValue(
-        data['paymentMethod'] as String?,
+        data['paymentMethod'] is String ? data['paymentMethod'] as String : null,
       ),
       note: data['note'] is String ? data['note'] as String : null,
       deviceId: data['deviceId'] is String ? data['deviceId'] as String : null,
@@ -118,7 +118,7 @@ class SignupEntry {
       note: data['note'] is String ? data['note'] as String : null,
       gotra: data['gotra'] is String ? data['gotra'] as String : null,
       paymentMethod: SignupPaymentMethod.fromValue(
-        data['paymentMethod'] as String?,
+        data['paymentMethod'] is String ? data['paymentMethod'] as String : null,
       ),
       joinedAt: data['joinedAt'] is Timestamp
           ? (data['joinedAt'] as Timestamp).toDate()

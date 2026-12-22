@@ -291,7 +291,8 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
     final formValid = _formKey.currentState!.validate();
     final isSponsorship = _signupType == SignupType.sponsorship;
     final isPrasad = _signupType == SignupType.prasad;
-    final hasSlots = _slots.isNotEmpty || isSponsorship || isPrasad;
+    final hasSlots =
+        _slots.isNotEmpty || ((isSponsorship || isPrasad) && _useTemplateSundays);
 
     setState(() {
       _slotsError = hasSlots ? null : localizations.signupSlotsRequiredError;
@@ -377,7 +378,9 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
         limits: isSponsorship && maxVastra != null && maxVastra > 0
             ? SignupLimits(maxPerMonth: {'vastra': maxVastra})
             : null,
-        blockedSundays: isSponsorship ? _blockedSundays : const {},
+        blockedSundays: (isSponsorship || isPrasad)
+            ? _blockedSundays
+            : const {},
       );
 
       await _service.createSignupWithSlots(signup, slots);
@@ -670,6 +673,16 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
                           labelText: localizations.sponsorshipZelleUrlField,
                           border: const OutlineInputBorder(),
                         ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return null;
+                          final uri = Uri.tryParse(v.trim());
+                          if (uri == null ||
+                              uri.scheme != 'https' ||
+                              uri.host.isEmpty) {
+                            return localizations.sponsorshipInvalidHttpsUrlError;
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 8),
                       TextFormField(

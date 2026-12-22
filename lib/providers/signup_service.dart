@@ -230,10 +230,37 @@ class SignupService with _SignupServiceEntries {
   /// part-way (e.g. the Storage delete), the signup is still listed and
   /// the admin can simply retry.
   Future<void> deleteSignup(String signupId) async {
-    await _deleteCollection(_entriesRef(signupId));
+    await _deleteEntriesWithPrivateDetails(_entriesRef(signupId));
     await _deleteCollection(_slotsRef(signupId));
     await deleteHeaderImageFile(signupId);
+    await _deletePaymentQrImageFile(signupId);
     await _signupsRef.doc(signupId).delete();
+  }
+
+  Future<void> _deletePaymentQrImageFile(String signupId) async {
+    try {
+      await _paymentQrImageRef(signupId).delete();
+    } on FirebaseException catch (e) {
+      if (e.code != 'object-not-found') rethrow;
+    }
+  }
+
+  Future<void> _deleteEntriesWithPrivateDetails(
+    CollectionReference<Map<String, dynamic>> entries,
+  ) async {
+    final snapshot = await entries.get();
+    final refsToDelete = <DocumentReference<Map<String, dynamic>>>[];
+    for (final doc in snapshot.docs) {
+      refsToDelete.add(doc.reference.collection('private').doc('details'));
+      refsToDelete.add(doc.reference);
+    }
+    for (var start = 0; start < refsToDelete.length; start += _batchLimit) {
+      final batch = _db.batch();
+      for (final ref in refsToDelete.skip(start).take(_batchLimit)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
   }
 
   /// Deletes every document in [collection], in batches under Firestore's
@@ -454,10 +481,23 @@ class SignupService with _SignupServiceEntries {
 
   Future<void> updateSignupStatus(
     String signupId,
-    SignupStatus newStatus,
-  ) async {
+    SignupStatus newStatus, {
+    bool? isSponsorship,
+  }) async {
+    var statusWire = newStatus.name;
+    if (newStatus == SignupStatus.published) {
+      var sponsorship = isSponsorship;
+      if (sponsorship == null) {
+        final snap = await _signupsRef.doc(signupId).get();
+        sponsorship =
+            snap.data()?['type'] == SignupType.sponsorship.wireValue;
+      }
+      if (sponsorship) {
+        statusWire = Signup.publishedSponsorshipStatus;
+      }
+    }
     await _signupsRef.doc(signupId).update({
-      'status': newStatus.name,
+      'status': statusWire,
       'updatedAt': Timestamp.now(),
     });
   }
@@ -660,6 +700,12 @@ class SignupService with _SignupServiceEntries {
       createdAt: now,
       updatedAt: now,
       createdBy: source.createdBy,
+      type: source.type,
+      zelle: source.zelle,
+      paymentQrImageUrl: source.paymentQrImageUrl,
+      askGotra: source.askGotra,
+      limits: source.limits,
+      blockedSundays: Map<String, String>.from(source.blockedSundays),
     );
 
     final newSignupRef = _signupsRef.doc();

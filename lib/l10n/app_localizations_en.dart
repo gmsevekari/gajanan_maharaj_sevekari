@@ -2988,6 +2988,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sponsorshipGenerateError =>
       'Failed to generate Sunday slots. Please try again.';
+
+  @override
+  String get signupChangeDateButton => 'Change Date';
+
+  @override
+  String get signupNoOtherDatesError => 'No other available dates found.';
+
+  @override
+  String get signupDateUpdatedSuccess => 'Date updated successfully.';
+
+  @override
+  String get signupSundayBlockedError =>
+      'Selected Sunday is blocked for a Special Event.';
+
+  @override
+  String get sponsorshipInvalidHttpsUrlError => 'Enter a valid https:// URL';
+
+  @override
+  String sponsorshipSlotsSelectedCount(String count) {
+    return '$count slot(s) selected';
+  }
 }
 
 /// The translations for English, as used in Mauritania (`en_MR`).
@@ -5984,4 +6005,25 @@ class AppLocalizationsEnMr extends AppLocalizationsEn {
   @override
   String get sponsorshipGenerateError =>
       'Failed to generate Sunday slots. Please try again.';
+
+  @override
+  String get signupChangeDateButton => 'Change Date';
+
+  @override
+  String get signupNoOtherDatesError => 'No other available dates found.';
+
+  @override
+  String get signupDateUpdatedSuccess => 'Date updated successfully.';
+
+  @override
+  String get signupSundayBlockedError =>
+      'Selected Sunday is blocked for a Special Event.';
+
+  @override
+  String get sponsorshipInvalidHttpsUrlError => 'Enter a valid https:// URL';
+
+  @override
+  String sponsorshipSlotsSelectedCount(String count) {
+    return '$count slot(s) selected';
+  }
 }

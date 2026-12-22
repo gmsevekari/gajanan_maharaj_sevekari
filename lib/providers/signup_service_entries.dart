@@ -320,6 +320,7 @@ mixin _SignupServiceEntries {
     String? email,
     double? pledgeAmount,
     String? note,
+    bool usePrivateDetails = false,
   }) {
     final slotRef = _slotsRef(signupId).doc(slotId);
     final entryRef = _entriesRef(signupId).doc();
@@ -335,17 +336,34 @@ mixin _SignupServiceEntries {
         return {'success': false, 'error': 'slot_full'};
       }
 
-      final entry = SignupEntry(
-        slotId: slotId,
-        name: name,
-        phone: phone,
-        email: email,
-        pledgeAmount: pledgeAmount,
-        note: note,
-        joinedAt: _now(),
-      );
-
-      transaction.set(entryRef, entry.toMap());
+      final now = _now();
+      if (usePrivateDetails) {
+        transaction.set(entryRef, {
+          'slotId': slotId,
+          'name': name.trim(),
+          'pledgeAmount': pledgeAmount,
+          'joinedAt': Timestamp.fromDate(now),
+        });
+        transaction.set(
+          entryRef.collection('private').doc('details'),
+          SignupEntryPrivateDetails(
+            phone: _blankToNull(phone),
+            email: _blankToNull(email),
+            note: _blankToNull(note),
+          ).toMap(),
+        );
+      } else {
+        final entry = SignupEntry(
+          slotId: slotId,
+          name: name,
+          phone: phone,
+          email: email,
+          pledgeAmount: pledgeAmount,
+          note: note,
+          joinedAt: now,
+        );
+        transaction.set(entryRef, entry.toMap());
+      }
       transaction.update(slotRef, {'claimedCount': FieldValue.increment(1)});
 
       return {'success': true, 'entryId': entryRef.id};
@@ -497,21 +515,53 @@ mixin _SignupServiceEntries {
         );
   }
 
+  /// Updates an owner- or admin-managed sponsorship/prasad entry via the
+  /// `updateMyEntry` Cloud Function so PII remains in `private/details`.
+  Future<Map<String, dynamic>> updateMyEntryViaFunction({
+    required String signupId,
+    required String entryId,
+    required String name,
+    String? phone,
+    String? email,
+    String? gotra,
+    SignupPaymentMethod? paymentMethod,
+    String? note,
+  }) async {
+    final response = await _functions.httpsCallable('updateMyEntry').call({
+      'signupId': signupId,
+      'entryId': entryId,
+      'name': name,
+      'phone': ?phone,
+      'email': ?email,
+      'gotra': ?gotra,
+      if (paymentMethod != null) 'paymentMethod': paymentMethod.name,
+      'note': ?note,
+    });
+    final data = response.data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw StateError('Unexpected updateMyEntry response: $data');
+  }
+
   /// Streams all entries for admin view, merging `private/details` (phone,
   /// email, gotra, paymentMethod, note) for server-booked sponsorship/prasad
   /// entries where contact details live in the admin/owner-only subdoc.
   Stream<List<SignupEntry>> getAllEntriesForAdmin(String signupId) {
+    final privateCache = <String, SignupEntryPrivateDetails?>{};
     return getAllEntries(signupId).asyncMap((entries) async {
       final enriched = await Future.wait(
         entries.map((entry) async {
-          if (entry.id == null ||
-              (entry.phone != null && entry.email != null)) {
+          final id = entry.id;
+          if (id == null || (entry.phone != null && entry.email != null)) {
             return entry;
           }
+          if (privateCache.containsKey(id)) {
+            return entry.withPrivateDetails(privateCache[id]);
+          }
           try {
-            final priv = await fetchPrivateDetails(signupId, entry.id!);
+            final priv = await fetchPrivateDetails(signupId, id);
+            privateCache[id] = priv;
             if (priv != null) return entry.withPrivateDetails(priv);
-          } catch (_) {
+          } on Exception catch (_) {
             // Fall back to public entry fields if private subdoc is absent.
           }
           return entry;
@@ -534,7 +584,9 @@ mixin _SignupServiceEntries {
       'entryId': entryId,
       'newSlotId': newSlotId,
     });
-    return Map<String, dynamic>.from(response.data as Map);
+    final data = response.data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw StateError('Unexpected rescheduleEntry response: $data');
   }
 
   /// Streams entries belonging to the current devotee on [signupId], combining
@@ -551,6 +603,8 @@ mixin _SignupServiceEntries {
     late final StreamController<List<SignupEntry>> controller;
     List<SignupEntry> byOwner = const [];
     List<SignupEntry> byDevice = const [];
+    var ownerLoaded = false;
+    var deviceLoaded = false;
     StreamSubscription<List<SignupEntry>>? ownerSub;
     StreamSubscription<List<SignupEntry>>? deviceSub;
 
@@ -563,23 +617,31 @@ mixin _SignupServiceEntries {
       for (final e in byOwner) {
         if (e.id != null) merged[e.id!] = e;
       }
+      if (merged.isEmpty && !(ownerLoaded && deviceLoaded)) return;
       controller.add(merged.values.toList());
+    }
+
+    void forwardError(Object error, StackTrace stack) {
+      if (!controller.isClosed) controller.addError(error, stack);
     }
 
     controller = StreamController<List<SignupEntry>>(
       onListen: () {
         ownerSub = getEntriesByOwner(signupId, ownerUid).listen((list) {
           byOwner = list;
+          ownerLoaded = true;
           emitMerged();
-        }, onError: controller.addError);
+        }, onError: forwardError);
         deviceSub = getEntriesByDevice(signupId, deviceId).listen((list) {
           byDevice = list;
+          deviceLoaded = true;
           emitMerged();
-        }, onError: controller.addError);
+        }, onError: forwardError);
       },
       onCancel: () async {
         await ownerSub?.cancel();
         await deviceSub?.cancel();
+        if (!controller.isClosed) await controller.close();
       },
     );
     return controller.stream;
