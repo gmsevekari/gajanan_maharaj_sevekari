@@ -748,7 +748,8 @@ async function recoverEntriesHandler({
       const existing = existingSnap.data() || {};
       if (existing.lastSentAt &&
           typeof existing.lastSentAt.toDate === "function") {
-        const elapsedMs = now.getTime() - existing.lastSentAt.toDate().getTime();
+        const lastSentMs = existing.lastSentAt.toDate().getTime();
+        const elapsedMs = now.getTime() - lastSentMs;
         if (elapsedMs < RECOVERY_COOLDOWN_SECONDS * 1000) {
           return {status: "RATE_LIMITED"};
         }
@@ -1083,7 +1084,8 @@ exports.onSignupEmailEvent = onDocumentCreated(
           (zelle.id ?
             `<strong>Zelle ID:</strong> ${escapeHtml(zelle.id)}<br/>` : "") +
           (safeZelleUrl ?
-            `<strong>Zelle Link:</strong> <a href="${escapeHtml(safeZelleUrl)}">` +
+            "<strong>Zelle Link:</strong> " +
+            `<a href="${escapeHtml(safeZelleUrl)}">` +
             `${escapeHtml(safeZelleUrl)}</a>` : "") +
           `</p>` : "";
 
