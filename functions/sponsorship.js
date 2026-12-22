@@ -405,6 +405,7 @@ async function bookSlotsHandler({
         pledgeAmount: slot.suggestedAmount != null ?
           slot.suggestedAmount : null,
         ownerUid,
+        ...(typeof deviceId === "string" && deviceId ? {deviceId} : {}),
         joinedAt,
       };
       const privateDetails = {

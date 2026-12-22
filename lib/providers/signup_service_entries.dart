@@ -497,6 +497,30 @@ mixin _SignupServiceEntries {
         );
   }
 
+  /// Streams all entries for admin view, merging `private/details` (phone,
+  /// email, gotra, paymentMethod, note) for server-booked sponsorship/prasad
+  /// entries where contact details live in the admin/owner-only subdoc.
+  Stream<List<SignupEntry>> getAllEntriesForAdmin(String signupId) {
+    return getAllEntries(signupId).asyncMap((entries) async {
+      final enriched = await Future.wait(
+        entries.map((entry) async {
+          if (entry.id == null ||
+              (entry.phone != null && entry.email != null)) {
+            return entry;
+          }
+          try {
+            final priv = await fetchPrivateDetails(signupId, entry.id!);
+            if (priv != null) return entry.withPrivateDetails(priv);
+          } catch (_) {
+            // Fall back to public entry fields if private subdoc is absent.
+          }
+          return entry;
+        }),
+      );
+      return enriched;
+    });
+  }
+
   /// Atomically moves an entry to another available slot via the
   /// `rescheduleEntry` Cloud Function.
   Future<Map<String, dynamic>> rescheduleEntryViaFunction({

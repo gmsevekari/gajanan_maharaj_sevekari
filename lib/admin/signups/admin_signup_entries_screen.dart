@@ -55,7 +55,9 @@ class _AdminSignupEntriesScreenState extends State<AdminSignupEntriesScreen>
     _actions = AdminEntryActions(_service);
     _tabController = TabController(length: 2, vsync: this);
     _slotsStream = _service.getSlots(widget.signupId);
-    _entriesStream = _service.getAllEntries(widget.signupId);
+    _entriesStream = widget.signup.isSundaySchedule
+        ? _service.getAllEntriesForAdmin(widget.signupId)
+        : _service.getAllEntries(widget.signupId);
   }
 
   @override

@@ -288,7 +288,7 @@ class _SignupDetailScreenState extends State<SignupDetailScreen> {
                   label: l10n.signupSlotsHeading,
                   onTap: () => _openSlots(signup),
                 ),
-                if (!signup.isSponsorship) ...[
+                if (!signup.isSundaySchedule) ...[
                   const SizedBox(height: 12),
                   SignupNavCard(
                     icon: Icons.table_rows_outlined,
