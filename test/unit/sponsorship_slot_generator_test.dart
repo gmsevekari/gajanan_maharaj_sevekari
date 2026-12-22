@@ -1,4 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gajanan_maharaj_sevekari/models/event.dart';
 import 'package:gajanan_maharaj_sevekari/utils/event_timezone.dart';
 import 'package:gajanan_maharaj_sevekari/utils/sponsorship_slot_generator.dart';
 
@@ -72,6 +74,46 @@ void main() {
       );
       // Only the 3 open Feb Sundays * 2 sevas = 6 new slots.
       expect(secondRun.length, 6);
+    });
+
+    test('blockedSundaysFromEvents maps Saturday & multi-day special events', () {
+      final events = [
+        Event(
+          titleEn: 'Gajanan Maharaj Prakat Din',
+          titleMr: 'गजानन महाराज प्रकट दिन',
+          eventType: EventType.specialEvent,
+          startTime: Timestamp.fromDate(DateTime.utc(2027, 2, 27, 18, 0)),
+          endTime: Timestamp.fromDate(DateTime.utc(2027, 2, 27, 22, 0)),
+        ),
+        Event(
+          titleEn: 'Rukmini Mata Seva',
+          titleMr: 'रुक्मिणी माता सेवा',
+          eventType: EventType.specialEvent,
+          startTime: Timestamp.fromDate(DateTime.utc(2027, 9, 30, 17, 0)),
+          endTime: Timestamp.fromDate(DateTime.utc(2027, 10, 9, 3, 0)),
+        ),
+        Event(
+          titleEn: 'Akshay Tritiya Celebration',
+          titleMr: 'अक्षय तृतीया उत्सव',
+          eventType: EventType.specialEvent,
+          startTime: Timestamp.fromDate(DateTime.utc(2027, 5, 9, 17, 0)),
+          endTime: Timestamp.fromDate(DateTime.utc(2027, 5, 9, 23, 0)),
+        ),
+        Event(
+          titleEn: 'Weekly Pooja',
+          titleMr: 'साप्ताहिक पूजा',
+          eventType: EventType.weeklyPooja,
+          startTime: Timestamp.fromDate(DateTime.utc(2027, 1, 10, 18, 0)),
+          endTime: Timestamp.fromDate(DateTime.utc(2027, 1, 10, 20, 0)),
+        ),
+      ];
+
+      final blocked = SponsorshipSlotGenerator.blockedSundaysFromEvents(events);
+      expect(blocked, {
+        '2027-02-28': 'Gajanan Maharaj Prakat Din',
+        '2027-10-03': 'Rukmini Mata Seva',
+        '2027-05-09': 'Akshay Tritiya Celebration',
+      });
     });
   });
 }

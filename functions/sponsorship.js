@@ -108,6 +108,63 @@ function slotMonthKey(slot) {
 }
 
 /**
+ * Checks whether an `events` doc has `event_type` equal to specialEvent.
+ * @param {?string} typeStr Raw event_type field.
+ * @return {boolean} True for specialEvent variants.
+ */
+function isSpecialEventType(typeStr) {
+  if (typeof typeStr !== "string") return false;
+  const normalized = typeStr.trim().toLowerCase();
+  return normalized === "specialevent" ||
+      normalized === "special_event" ||
+      normalized === "special event";
+}
+
+/**
+ * Derives blocked Sunday dates (`YYYY-MM-DD` -> title) from Firestore `events`
+ * documents where `event_type` is `specialEvent`. Any Sunday within
+ * `[start_time, end_time]` (in `zone`) is blocked, and any Saturday special
+ * event also blocks the immediately following Sunday.
+ * @param {Array<Object>} eventDocs Firestore snapshots or plain data objects.
+ * @param {string} [zone="America/Los_Angeles"] IANA timezone.
+ * @return {Object<string, string>} Map of YYYY-MM-DD -> event title.
+ */
+function blockedSundaysFromEventDocs(eventDocs, zone = "America/Los_Angeles") {
+  const blocked = {};
+  if (!Array.isArray(eventDocs)) return blocked;
+  for (const doc of eventDocs) {
+    const ev = doc && typeof doc.data === "function" ? doc.data() : doc;
+    if (!ev || !isSpecialEventType(ev.event_type)) continue;
+    if (!ev.start_time || typeof ev.start_time.toDate !== "function") continue;
+
+    const label = (ev.title_en && String(ev.title_en).trim()) ||
+        (ev.title_mr && String(ev.title_mr).trim()) ||
+        "Special Event";
+    const startDt = DateTime.fromJSDate(ev.start_time.toDate(), {zone})
+        .startOf("day");
+    const endDt = (ev.end_time && typeof ev.end_time.toDate === "function") ?
+      DateTime.fromJSDate(ev.end_time.toDate(), {zone}).startOf("day") :
+      startDt;
+
+    let cursor = startDt;
+    let steps = 0;
+    while (cursor <= endDt && steps < 60) {
+      if (cursor.weekday === 7) {
+        const key = cursor.toFormat("yyyy-MM-dd");
+        if (!blocked[key]) blocked[key] = label;
+      } else if (cursor.weekday === 6) {
+        const nextSun = cursor.plus({days: 1});
+        const key = nextSun.toFormat("yyyy-MM-dd");
+        if (!blocked[key]) blocked[key] = label;
+      }
+      cursor = cursor.plus({days: 1});
+      steps++;
+    }
+  }
+  return blocked;
+}
+
+/**
  * Checks whether the caller is an allowlisted admin with verified email.
  * @param {Object} db Firestore instance.
  * @param {Object} auth Callable request.auth.
@@ -289,9 +346,19 @@ async function bookSlotsHandler({
       allSlotDocs = allSlotsSnap.docs;
     }
 
+    // Read live special events from `events` collection for sponsorship
+    // sign-ups so blocked Sundays always stay in sync with the Events calendar.
+    let blockedSundays = {};
+    if (signup.type === "sponsorship" && signup.groupId) {
+      const eventsSnap = await tx.get(
+          db.collection("events").where("groupId", "==", signup.groupId),
+      );
+      const firstSlot = slotSnaps.length > 0 ? (slotSnaps[0].data() || {}) : {};
+      const zone = firstSlot.timezone || "America/Los_Angeles";
+      blockedSundays = blockedSundaysFromEventDocs(eventsSnap.docs, zone);
+    }
+
     // Validate each requested slot
-    const blockedSundays = (signup.blockedSundays &&
-        typeof signup.blockedSundays === "object") ? signup.blockedSundays : {};
     for (const snap of slotSnaps) {
       const slot = snap.data() || {};
       const dateKey = slotDateKey(slot);
@@ -947,6 +1014,7 @@ exports.stripHeaderNewlines = stripHeaderNewlines;
 exports.escapeIcsText = escapeIcsText;
 exports.isValidSingleEmail = isValidSingleEmail;
 exports.buildCalendarIcs = buildCalendarIcs;
+exports.blockedSundaysFromEventDocs = blockedSundaysFromEventDocs;
 exports.bookSlotsHandler = bookSlotsHandler;
 exports.cancelEntryHandler = cancelEntryHandler;
 exports.updateMyEntryHandler = updateMyEntryHandler;

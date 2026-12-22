@@ -5,11 +5,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:gajanan_maharaj_sevekari/models/claim_entries_result.dart';
+import 'package:gajanan_maharaj_sevekari/models/event.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup_entry.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup_slot.dart';
+import 'package:gajanan_maharaj_sevekari/utils/event_timezone.dart';
 import 'package:gajanan_maharaj_sevekari/utils/join_code_generator.dart';
 import 'package:gajanan_maharaj_sevekari/utils/phone_utils.dart';
+import 'package:gajanan_maharaj_sevekari/utils/sponsorship_slot_generator.dart';
 
 part 'signup_service_entries.dart';
 
@@ -254,6 +257,42 @@ class SignupService with _SignupServiceEntries {
       if (!snapshot.exists) return null;
       return Signup.fromMap(snapshot.id, snapshot.data()!);
     });
+  }
+
+  /// Streams blocked Sunday dates (`YYYY-MM-DD` -> title) derived live from
+  /// the group's `events` collection where `event_type == 'specialEvent'`.
+  Stream<Map<String, String>> watchSpecialEventBlockedSundays(
+    String groupId, {
+    String timezone = EventTimezone.pacific,
+  }) {
+    return _db
+        .collection('events')
+        .where('groupId', isEqualTo: groupId)
+        .orderBy('start_time')
+        .snapshots()
+        .map(
+          (snap) => SponsorshipSlotGenerator.blockedSundaysFromEvents(
+            snap.docs.map(Event.fromFirestore),
+            timezone: timezone,
+          ),
+        );
+  }
+
+  /// One-shot read of blocked Sunday dates derived from `events`
+  /// (`event_type == 'specialEvent'`) for [groupId].
+  Future<Map<String, String>> fetchSpecialEventBlockedSundays(
+    String groupId, {
+    String timezone = EventTimezone.pacific,
+  }) async {
+    final snap = await _db
+        .collection('events')
+        .where('groupId', isEqualTo: groupId)
+        .orderBy('start_time')
+        .get();
+    return SponsorshipSlotGenerator.blockedSundaysFromEvents(
+      snap.docs.map(Event.fromFirestore),
+      timezone: timezone,
+    );
   }
 
   /// Active (upcoming) published signups for a group, most recently created

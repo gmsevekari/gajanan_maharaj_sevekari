@@ -13,6 +13,7 @@ class SponsorshipSundayList extends StatefulWidget {
   final Signup signup;
   final List<SignupSlot> upcomingSlots;
   final List<SignupSlot> allSlots;
+  final Map<String, String> blockedSundays;
   final bool canClaim;
   final void Function(List<SignupSlot> selectedSlots) onBookSlots;
 
@@ -21,6 +22,7 @@ class SponsorshipSundayList extends StatefulWidget {
     required this.signup,
     required this.upcomingSlots,
     required this.allSlots,
+    this.blockedSundays = const {},
     required this.canClaim,
     required this.onBookSlots,
   });
@@ -286,7 +288,7 @@ class _SponsorshipSundayListState extends State<SponsorshipSundayList> {
     final dateLabel = DateFormat('EEE, MMM d, yyyy').format(
       DateTime(wall.year, wall.month, wall.day),
     );
-    final festivalReason = widget.signup.blockedSundays[dateKey];
+    final festivalReason = widget.blockedSundays[dateKey];
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

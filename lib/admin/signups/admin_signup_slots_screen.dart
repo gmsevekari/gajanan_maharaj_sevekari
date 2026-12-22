@@ -116,11 +116,21 @@ class _AdminSignupSlotsScreenState extends State<AdminSignupSlotsScreen>
   Future<void> _generateSundays(List<SignupSlot> existingSlots) async {
     final l10n = lookupAppLocalizations(const Locale('en'));
     final timezone = defaultTimezoneFor(context, widget.signup.groupId);
+    Map<String, String> specialEventSundays = const {};
+    try {
+      specialEventSundays = await _service.fetchSpecialEventBlockedSundays(
+        widget.signup.groupId,
+        timezone: timezone,
+      );
+    } on Exception catch (e) {
+      debugPrint('Failed to load special events for Generate Sundays: $e');
+    }
+    if (!mounted) return;
     final result = await showEnglishDialog<GenerateSundaysResult>(
       context: context,
       builder: (_) => GenerateSundaysDialog(
         existingSlots: existingSlots,
-        existingBlockedSundays: widget.signup.blockedSundays,
+        existingBlockedSundays: specialEventSundays,
         timezone: timezone,
       ),
     );
@@ -129,7 +139,6 @@ class _AdminSignupSlotsScreenState extends State<AdminSignupSlotsScreen>
       final count = await _service.addSlotsBatch(
         widget.signupId,
         result.slots,
-        blockedSundays: result.blockedSundays,
       );
       if (mounted) {
         _snack(l10n.sponsorshipGenerateSuccess('$count'));

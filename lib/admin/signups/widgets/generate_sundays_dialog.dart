@@ -19,20 +19,8 @@ class GenerateSundaysResult {
 }
 
 /// Admin dialog to generate weekly Sunday Vastra & Haar slots across a month
-/// range, with selectable skip dates (festivals) and a live preview.
+/// range, with selectable skip dates (derived from `events`) and a live preview.
 class GenerateSundaysDialog extends StatefulWidget {
-  static const Map<String, String> festivalSundays2027 = {
-    '2027-02-28': 'Gajanan Maharaj Prakat Din (Feb 27)',
-    '2027-04-11': 'Dashakpurti Mohotsav (Apr 10–11)',
-    '2027-05-09': 'Akshayy Trutiya Utsav',
-    '2027-07-11': 'Ashadhi Ekadashi (Jul 10)',
-    '2027-09-12': 'Rishi Panchami',
-    '2027-10-03': 'Rukmini Mata Seva (Sep 30 – Oct 8)',
-    '2027-10-24': 'Diwali Prabhat',
-    '2027-11-14': 'Tulsi Wiwah (Nov 13)',
-    '2027-12-12': 'Datta Jayanti',
-  };
-
   final List<SignupSlot> existingSlots;
   final Map<String, String> existingBlockedSundays;
   final String timezone;
@@ -63,10 +51,7 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
   @override
   void initState() {
     super.initState();
-    _blockedSundays = {
-      ...GenerateSundaysDialog.festivalSundays2027,
-      ...widget.existingBlockedSundays,
-    };
+    _blockedSundays = Map<String, String>.from(widget.existingBlockedSundays);
   }
 
   @override
@@ -294,7 +279,7 @@ class _GenerateSundaysDialogState extends State<GenerateSundaysDialog> {
                       onSelected: (skip) => setState(() {
                         if (skip) {
                           _blockedSundays[dateKey] =
-                              GenerateSundaysDialog.festivalSundays2027[dateKey] ??
+                              widget.existingBlockedSundays[dateKey] ??
                               'Special Event';
                         } else {
                           _blockedSundays.remove(dateKey);

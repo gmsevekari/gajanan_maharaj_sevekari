@@ -1,3 +1,4 @@
+import 'package:gajanan_maharaj_sevekari/models/event.dart';
 import 'package:gajanan_maharaj_sevekari/models/signup_slot.dart';
 import 'package:gajanan_maharaj_sevekari/utils/event_timezone.dart';
 
@@ -37,6 +38,48 @@ class SponsorshipSlotGenerator {
     if (slot.startAt == null) return null;
     final wall = utcToWallClock(slot.startAt!, slot.timezone);
     return formatMonthKey(wall.year, wall.month);
+  }
+
+  /// Derives blocked Sunday dates (`YYYY-MM-DD` -> event title) from Firestore
+  /// [Event] records where `eventType == EventType.specialEvent`.
+  ///
+  /// Any Sunday falling within `[startTime, endTime]` (in [timezone]) is
+  /// blocked, and any Saturday special event also blocks the immediately
+  /// following Sunday (e.g., Saturday Prakat Din blocks Sunday Vastra/Haar).
+  static Map<String, String> blockedSundaysFromEvents(
+    Iterable<Event> events, {
+    String timezone = EventTimezone.pacific,
+  }) {
+    final blocked = <String, String>{};
+    for (final event in events) {
+      if (event.eventType != EventType.specialEvent) continue;
+      final label = event.titleEn.trim().isNotEmpty
+          ? event.titleEn.trim()
+          : event.titleMr.trim();
+      final reason = label.isNotEmpty ? label : 'Special Event';
+
+      final startWall = utcToWallClock(event.startTime.toDate(), timezone);
+      final endWall = event.endTime != null
+          ? utcToWallClock(event.endTime!.toDate(), timezone)
+          : startWall;
+
+      var cursor = DateTime.utc(startWall.year, startWall.month, startWall.day);
+      final last = DateTime.utc(endWall.year, endWall.month, endWall.day);
+      var steps = 0;
+      while (!cursor.isAfter(last) && steps < 60) {
+        if (cursor.weekday == DateTime.sunday) {
+          final key = formatDateKey(cursor.year, cursor.month, cursor.day);
+          blocked.putIfAbsent(key, () => reason);
+        } else if (cursor.weekday == DateTime.saturday) {
+          final nextSun = cursor.add(const Duration(days: 1));
+          final key = formatDateKey(nextSun.year, nextSun.month, nextSun.day);
+          blocked.putIfAbsent(key, () => reason);
+        }
+        cursor = cursor.add(const Duration(days: 1));
+        steps++;
+      }
+    }
+    return blocked;
   }
 
   /// Generates new weekly Sunday slots between `[startYear, startMonth]` and

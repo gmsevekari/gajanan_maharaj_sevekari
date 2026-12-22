@@ -7,7 +7,6 @@ import 'package:gajanan_maharaj_sevekari/models/signup.dart';
 import 'package:gajanan_maharaj_sevekari/providers/signup_service.dart';
 import 'package:gajanan_maharaj_sevekari/utils/form_utils.dart';
 import 'package:gajanan_maharaj_sevekari/utils/join_code_generator.dart';
-import 'package:gajanan_maharaj_sevekari/utils/sponsorship_slot_generator.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/english_only.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/fitted_app_bar_title.dart';
 import 'package:intl/intl.dart';
@@ -53,7 +52,7 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
   late final TextEditingController _zelleUrl;
   late final TextEditingController _maxVastra;
   late bool _requiresJoinCode;
-  late Map<String, String> _blockedSundays;
+  Stream<Map<String, String>>? _specialEventSundaysStream;
 
   bool _saving = false;
   bool _dirty = false;
@@ -77,7 +76,11 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
       text: existingMax != null ? '$existingMax' : '',
     );
     _requiresJoinCode = signup.requiresJoinCode;
-    _blockedSundays = Map<String, String>.from(signup.blockedSundays);
+    if (signup.isSponsorship) {
+      _specialEventSundaysStream = _service.watchSpecialEventBlockedSundays(
+        signup.groupId,
+      );
+    }
     for (final controller in [
       _titleEn,
       _titleMr,
@@ -105,15 +108,6 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
     super.dispose();
   }
 
-  bool get _blockedSundaysChanged {
-    final orig = widget.signup.blockedSundays;
-    if (_blockedSundays.length != orig.length) return true;
-    for (final e in _blockedSundays.entries) {
-      if (orig[e.key] != e.value) return true;
-    }
-    return false;
-  }
-
   bool get _sponsorshipFieldsChanged {
     if (!widget.signup.isSponsorship) return false;
     final origZelle = widget.signup.zelle ?? const SignupZelleInfo();
@@ -122,8 +116,7 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
     return _changed(_zellePayee, origZelle.payeeName) != null ||
         _changed(_zelleId, origZelle.id) != null ||
         _changed(_zelleUrl, origZelle.url) != null ||
-        _changed(_maxVastra, origMaxStr) != null ||
-        _blockedSundaysChanged;
+        _changed(_maxVastra, origMaxStr) != null;
   }
 
   /// Whether anything differs from the sign-up as it was opened. Changing a
@@ -214,9 +207,6 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
         descriptionMr: _changed(_descMr, signup.descriptionMr),
         requiresJoinCode: switched ? _requiresJoinCode : null,
         newJoinCode: switched && _requiresJoinCode ? generateJoinCode() : null,
-        blockedSundays: _blockedSundaysChanged
-            ? Map<String, String>.from(_blockedSundays)
-            : null,
         zelle: signup.isSponsorship && _sponsorshipFieldsChanged
             ? SignupZelleInfo(
                 payeeName: _zellePayee.text.trim(),
@@ -322,76 +312,8 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
     return DateFormat('EEE, MMM d, yyyy').format(dt);
   }
 
-  Future<void> _addOrEditBlockedSunday({String? existingDateKey}) async {
-    final l10n = AppLocalizations.of(context)!;
-    DateTime initial = DateTime(2027, 1, 3);
-    if (existingDateKey != null) {
-      final parts = existingDateKey.split('-');
-      if (parts.length == 3) {
-        initial = DateTime(
-          int.parse(parts[0]),
-          int.parse(parts[1]),
-          int.parse(parts[2]),
-        );
-      }
-    }
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(2026, 1, 1),
-      lastDate: DateTime(2035, 12, 31),
-      selectableDayPredicate: (d) => d.weekday == DateTime.sunday,
-    );
-    if (picked == null || !mounted) return;
-
-    final newKey = SponsorshipSlotGenerator.formatDateKey(
-      picked.year,
-      picked.month,
-      picked.day,
-    );
-    final reasonController = TextEditingController(
-      text: existingDateKey != null ? (_blockedSundays[existingDateKey] ?? '') : '',
-    );
-    final reason = await showEnglishDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_formatDateKey(newKey)),
-        content: TextField(
-          controller: reasonController,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Festival / Event Name',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, reasonController.text.trim()),
-            child: Text(l10n.signupSaveButton),
-          ),
-        ],
-      ),
-    );
-    reasonController.dispose();
-    if (reason == null || reason.isEmpty || !mounted) return;
-
-    setState(() {
-      if (existingDateKey != null && existingDateKey != newKey) {
-        _blockedSundays.remove(existingDateKey);
-      }
-      _blockedSundays[newKey] = reason;
-      _dirty = _hasChanges;
-      _errorText = null;
-    });
-  }
-
   List<Widget> _buildSponsorshipSection(AppLocalizations l10n) {
     final theme = Theme.of(context);
-    final sortedKeys = _blockedSundays.keys.toList()..sort();
     return [
       const Divider(height: 28),
       _field('zellePayeeField', _zellePayee, l10n.sponsorshipZellePayeeField),
@@ -410,66 +332,54 @@ class _AdminEditSignupScreenState extends State<AdminEditSignupScreen> {
         },
       ),
       const SizedBox(height: 8),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Text(
-              'Blocked Festival Sundays',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          TextButton.icon(
-            key: const Key('addBlockedSundayButton'),
-            onPressed: _saving ? null : () => _addOrEditBlockedSunday(),
-            icon: const Icon(Icons.add),
-            label: const Text('Add Date'),
-          ),
-        ],
+      Text(
+        'Blocked Festival Sundays (from Special Events)',
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.bold,
+        ),
       ),
-      if (sortedKeys.isEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            'No blocked festival Sundays.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.appColors.secondaryText,
-            ),
-          ),
-        )
-      else
-        for (final dateKey in sortedKeys)
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            title: Text(_formatDateKey(dateKey)),
-            subtitle: Text(_blockedSundays[dateKey] ?? ''),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Edit',
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                  onPressed: _saving
-                      ? null
-                      : () => _addOrEditBlockedSunday(existingDateKey: dateKey),
+      const SizedBox(height: 4),
+      Text(
+        'Automatically synced from the Events calendar (specialEvent).',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.appColors.secondaryText,
+        ),
+      ),
+      const SizedBox(height: 6),
+      StreamBuilder<Map<String, String>>(
+        stream: _specialEventSundaysStream,
+        builder: (context, snapshot) {
+          final blocked = snapshot.data ?? const <String, String>{};
+          final sortedKeys = blocked.keys.toList()..sort();
+          if (sortedKeys.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'No special event Sundays found.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.appColors.secondaryText,
                 ),
-                IconButton(
-                  tooltip: 'Remove',
-                  icon: const Icon(Icons.delete_outline, size: 20),
-                  onPressed: _saving
-                      ? null
-                      : () => setState(() {
-                          _blockedSundays.remove(dateKey);
-                          _dirty = _hasChanges;
-                          _errorText = null;
-                        }),
+              ),
+            );
+          }
+          return Column(
+            children: [
+              for (final dateKey in sortedKeys)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    Icons.event_busy,
+                    size: 18,
+                    color: theme.appColors.warning,
+                  ),
+                  title: Text(_formatDateKey(dateKey)),
+                  subtitle: Text(blocked[dateKey] ?? ''),
                 ),
-              ],
-            ),
-          ),
+            ],
+          );
+        },
+      ),
     ];
   }
 

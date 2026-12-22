@@ -75,6 +75,7 @@ class _SignupSlotsScreenState extends State<SignupSlotsScreen>
   late final SignupService _service;
   late final TabController _tabController;
   late final Stream<List<SignupSlot>> _slotsStream;
+  late final Stream<Map<String, String>>? _blockedSundaysStream;
   late final SignupReminderSubscriptions? _reminders;
 
   @override
@@ -84,6 +85,9 @@ class _SignupSlotsScreenState extends State<SignupSlotsScreen>
         widget.signupService ?? SignupService(firestore: widget.firestore);
     _tabController = TabController(length: 2, vsync: this);
     _slotsStream = _service.getSlots(widget.signupId);
+    _blockedSundaysStream = widget.signup.isSponsorship
+        ? _service.watchSpecialEventBlockedSundays(widget.signup.groupId)
+        : null;
     final deviceId = widget.deviceId;
     _reminders =
         widget.reminders ??
@@ -235,13 +239,19 @@ class _SignupSlotsScreenState extends State<SignupSlotsScreen>
             controller: _tabController,
             children: [
               widget.signup.isSponsorship && !widget.isWeb && upcoming.isNotEmpty
-                  ? SponsorshipSundayList(
-                      signup: widget.signup,
-                      upcomingSlots: upcoming,
-                      allSlots: slots,
-                      canClaim: isSignupOpen,
-                      onBookSlots: (chosen) =>
-                          _bookSponsorshipSlots(chosen, l10n),
+                  ? StreamBuilder<Map<String, String>>(
+                      stream: _blockedSundaysStream,
+                      builder: (context, blockedSnapshot) {
+                        return SponsorshipSundayList(
+                          signup: widget.signup,
+                          upcomingSlots: upcoming,
+                          allSlots: slots,
+                          blockedSundays: blockedSnapshot.data ?? const {},
+                          canClaim: isSignupOpen,
+                          onBookSlots: (chosen) =>
+                              _bookSponsorshipSlots(chosen, l10n),
+                        );
+                      },
                     )
                   : _buildSlotList(upcoming, l10n, canClaim: isSignupOpen),
               _buildSlotList(past, l10n, canClaim: false),

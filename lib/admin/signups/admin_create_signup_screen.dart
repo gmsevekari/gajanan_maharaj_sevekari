@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gajanan_maharaj_sevekari/widgets/fitted_app_bar_title.dart';
-import 'package:gajanan_maharaj_sevekari/admin/signups/widgets/generate_sundays_dialog.dart';
 import 'package:gajanan_maharaj_sevekari/admin/signups/widgets/slot_form_row.dart';
 import 'package:gajanan_maharaj_sevekari/l10n/app_localizations.dart';
 import 'package:gajanan_maharaj_sevekari/models/admin_user.dart';
@@ -195,6 +194,17 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
         debugPrint('Failed to load sponsorship header template: $e');
       }
     }
+    Map<String, String> specialEventSundays = const {};
+    final groupId = widget.adminUser.groupId;
+    if (groupId != null && groupId.isNotEmpty) {
+      try {
+        specialEventSundays = await _service.fetchSpecialEventBlockedSundays(
+          groupId,
+        );
+      } catch (e) {
+        debugPrint('Failed to load special events for sponsorship template: $e');
+      }
+    }
     if (!mounted) return;
     setState(() {
       _signupType = SignupType.sponsorship;
@@ -232,9 +242,7 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
         _headerImageContentType = 'image/png';
         _imageError = null;
       }
-      _blockedSundays = Map<String, String>.from(
-        GenerateSundaysDialog.festivalSundays2027,
-      );
+      _blockedSundays = Map<String, String>.from(specialEventSundays);
       _useTemplateSundays = true;
       _slotsError = null;
     });
