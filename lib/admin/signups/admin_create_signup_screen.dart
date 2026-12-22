@@ -577,6 +577,13 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
                       },
                     ),
                     const SizedBox(height: 8),
+                    Text(
+                      'Sign-Up Type',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     SegmentedButton<SignupType>(
                       key: const Key('signupTypeSelector'),
                       segments: const [
@@ -585,12 +592,12 @@ class _AdminCreateSignupScreenState extends State<AdminCreateSignupScreen> {
                           label: Text('Regular'),
                         ),
                         ButtonSegment<SignupType>(
-                          value: SignupType.sponsorship,
-                          label: Text('Sponsorship'),
-                        ),
-                        ButtonSegment<SignupType>(
                           value: SignupType.prasad,
                           label: Text('Prasad'),
+                        ),
+                        ButtonSegment<SignupType>(
+                          value: SignupType.sponsorship,
+                          label: Text('Vastra'),
                         ),
                       ],
                       selected: {_signupType},
