@@ -456,15 +456,8 @@ class SignupService with _SignupServiceEntries {
     String signupId,
     SignupStatus newStatus,
   ) async {
-    var wireStatus = newStatus.name;
-    if (newStatus == SignupStatus.published) {
-      final snap = await _signupsRef.doc(signupId).get();
-      if (snap.data()?['type'] == SignupType.sponsorship.name) {
-        wireStatus = Signup.publishedSponsorshipStatus;
-      }
-    }
     await _signupsRef.doc(signupId).update({
-      'status': wireStatus,
+      'status': newStatus.name,
       'updatedAt': Timestamp.now(),
     });
   }
