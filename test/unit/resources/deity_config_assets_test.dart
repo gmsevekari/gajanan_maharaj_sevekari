@@ -35,6 +35,13 @@ const _saarVideoId = 'Lnu1Hb2nW1E';
 const _saarCoupletCount = 50;
 // Heading, refrain couplet, six stanzas of eight lines, closing line.
 const _saarStanzaSizes = [1, 2, 8, 8, 8, 8, 8, 8, 1];
+const _gajananaAartiFile =
+    'resources/texts/gajanan_maharaj/aartis/other/jai_gajanana_aarti.json';
+// Stays in the Other folder, so that shared links and favorites still find it.
+const _satchitAartiFile =
+    'resources/texts/other/other_aartis/gajanan_maharaj_aarti.json';
+const _satchitAartiTitle = 'गजानन महाराज आरती - जय जय सत्चितस्वरूपा';
+const _gajananaAartiTitle = 'Gajanan Maharaj Aarti - जय देव जय देव जय गजानना';
 const _palkhiFile =
     'resources/texts/datta_maharaj/bhajans/nighalo_ghevun_dattachi_palkhi.json';
 const _palkhiBlockCount = 10; // five stanzas and five Digambara refrains
@@ -93,6 +100,49 @@ void main() {
         });
       }
     }
+  });
+
+  group('Gajanan Maharaj other aartis', () {
+    Map<String, dynamic> deity(String id) =>
+        deityConfigs.firstWhere((c) => c['id'] == id);
+
+    test('the Other Aartis section holds both aartis, in order', () {
+      expect(_aartiCategoryFiles(deity('gajanan_maharaj'), 'other'), [
+        _satchitAartiFile,
+        _gajananaAartiFile,
+      ]);
+    });
+
+    test('neither aarti is listed anywhere else', () {
+      expect(
+        _listedTextFiles(deity('other')),
+        isNot(contains(_satchitAartiFile)),
+      );
+      expect(
+        _aartiCategoryFiles(deity('gajanan_maharaj'), 'event'),
+        isNot(contains(_gajananaAartiFile)),
+      );
+    });
+
+    test('the Satchit aarti is titled like the Jai Gajanana one', () {
+      final data = _readJson(_satchitAartiFile);
+
+      expect(data['title_mr'], _satchitAartiTitle);
+      expect(data['title_en'], 'Gajanan Maharaj Aarti - जय जय सत्चितस्वरूपा');
+    });
+
+    test('the Jai Gajanana aarti has its title, video and matching lines', () {
+      final data = _readJson(_gajananaAartiFile);
+      final marathi = (data['content_mr'] as String).split('\n');
+      final english = (data['content_en'] as String).split('\n');
+
+      expect(data['title_en'], _gajananaAartiTitle);
+      expect(data['youtube_video_id'], _defaultVideoId);
+      expect(
+        english.map((line) => line.isEmpty),
+        marathi.map((line) => line.isEmpty),
+      );
+    });
   });
 
   group('Datta Maharaj stotras', () {
@@ -322,4 +372,18 @@ void main() {
       }
     });
   });
+}
+
+/// The files listed in one aarti category of a deity config, as paths.
+List<String> _aartiCategoryFiles(Map<String, dynamic> config, String id) {
+  final aartis = (config['nityopasana'] as Map<String, dynamic>)['aartis'];
+  final categories = (aartis as Map<String, dynamic>)['categories'] as List;
+  final category = categories
+      .cast<Map<String, dynamic>>()
+      .firstWhere((c) => c['id'] == id);
+  return [
+    for (final entry in (category['files'] as List).cast<Map>())
+      '${entry['textResourceDirectory'] ?? category['textResourceDirectory']}/'
+          '${entry['file']}',
+  ];
 }
